@@ -220,7 +220,7 @@
           <small>Segundos</small>
         </div>
       </div>
-      <p class="target-note">Se revelará hoy a las 4:13 PM</p>
+      <p class="target-note">Se revelará hoy a las 4:20 PM</p>
 
       <div class="controls">
         <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
@@ -250,8 +250,8 @@
   <div id="celebration-hidden-stage" class="hidden-player"></div>
 
   <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:13:00 (4:13 PM)
-    const targetDate = new Date(2026, 10, 30, 16, 13, 0).getTime();
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:20:00 (4:20 PM)
+    const targetDate = new Date(2026, 10, 30, 16, 20, 0).getTime();
 
     const WAITING_EMBED_SRC = 'https://www.youtube.com/embed/_6-_y6DTahc?si=DQtcgVpVzajvLu2I&autoplay=1&enablejsapi=1&loop=1&playlist=_6-_y6DTahc';
     const CELEBRATION_EMBED_SRC = 'https://www.youtube.com/embed/ONka4Ti_UWU?si=IaH0Ajv8belPOsf6&controls=0&autoplay=1&enablejsapi=1';
@@ -259,6 +259,7 @@
     let isRevealed = false;
     let celebrationStarted = false;
     let songEndedHandled = false;
+    let songEndBackupTimer = null;
 
     const hoursEl = document.getElementById('hours');
     const minutesEl = document.getElementById('minutes');
@@ -281,28 +282,58 @@
       iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
       iframe.referrerPolicy = 'strict-origin-when-cross-origin';
       iframe.allowFullscreen = true;
+      iframe.addEventListener('load', () => {
+        try {
+          iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
+          iframe.contentWindow.postMessage(JSON.stringify({
+            event: 'command',
+            func: 'addEventListener',
+            args: ['onStateChange']
+          }), '*');
+        } catch (_) {}
+      });
       return iframe;
     }
 
     function onSongComplete() {
       if (songEndedHandled) return;
       songEndedHandled = true;
+      clearTimeout(songEndBackupTimer);
       stopConfetti();
       afterSongMessage.style.display = 'block';
     }
 
+    function scheduleEndFallback(durationSeconds) {
+      clearTimeout(songEndBackupTimer);
+      if (durationSeconds && durationSeconds > 0 && !songEndedHandled) {
+        songEndBackupTimer = setTimeout(onSongComplete, durationSeconds * 1000 + 800);
+      }
+    }
+
     window.addEventListener('message', (event) => {
-      if (!event.data || typeof event.data !== 'string') return;
-      try {
-        const data = JSON.parse(event.data);
-        if (celebrationStarted && data.event === 'infoDelivery' && data.info) {
-          if (data.info.playerState === 1) {
-            celebrationBtn.style.display = 'none';
-          } else if (data.info.playerState === 0) {
-            onSongComplete();
-          }
+      if (!event.data) return;
+      let data = event.data;
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch (_) {
+          return;
         }
-      } catch (_) {}
+      }
+      if (!celebrationStarted || typeof data !== 'object') return;
+
+      if (data.info && typeof data.info.duration === 'number' && data.info.duration > 0) {
+        const remaining = data.info.duration - (data.info.currentTime || 0);
+        if (remaining > 0) {
+          scheduleEndFallback(remaining);
+        }
+      }
+
+      if (data.event === 'onStateChange' && data.info === 0) {
+        onSongComplete();
+      } else if (data.event === 'infoDelivery' && data.info && data.info.playerState === 0) {
+        onSongComplete();
+      }
     });
 
     function startWaitingMusic() {
@@ -311,8 +342,8 @@
       waitingHiddenStage.appendChild(buildIframe(WAITING_EMBED_SRC));
     }
 
-    function startCelebrationMusic() {
-      celebrationBtn.style.display = 'none';
+    function mountCelebrationPlayer() {
+      if (songEndedHandled) return;
       celebrationStarted = true;
       waitingHiddenStage.innerHTML = '';
 
@@ -320,6 +351,13 @@
       celebrationHiddenStage.appendChild(buildIframe(CELEBRATION_EMBED_SRC));
 
       startConfetti();
+      // Respaldo de 4 minutos si el iframe no reporta duración ni estado final
+      scheduleEndFallback(240);
+    }
+
+    function startCelebrationMusic() {
+      celebrationBtn.style.display = 'none';
+      mountCelebrationPlayer();
     }
 
     function revealDecision() {
@@ -330,10 +368,7 @@
       revealSection.style.display = 'block';
       waitingHiddenStage.innerHTML = '';
 
-      celebrationStarted = true;
-      celebrationHiddenStage.innerHTML = '';
-      celebrationHiddenStage.appendChild(buildIframe(CELEBRATION_EMBED_SRC));
-      startConfetti();
+      mountCelebrationPlayer();
     }
 
     function updateCountdown() {
