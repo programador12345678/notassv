@@ -176,13 +176,14 @@
       animation: fadeInScale 0.8s ease forwards;
     }
 
-    .players-hidden {
+    .hidden-player {
       position: fixed;
       width: 1px;
       height: 1px;
       opacity: 0;
       pointer-events: none;
       left: -9999px;
+      overflow: hidden;
     }
 
     @keyframes fadeInScale {
@@ -219,11 +220,11 @@
           <small>Segundos</small>
         </div>
       </div>
-      <p class="target-note">Se revelará hoy a las 4:06 PM</p>
+      <p class="target-note">Se revelará hoy a las 4:10 PM</p>
 
       <div class="controls">
         <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
-          Reproducir música de espera
+          Reproducir
         </button>
       </div>
     </div>
@@ -244,27 +245,20 @@
     </div>
   </div>
 
-  <div class="players-hidden">
-    <div id="waiting-player"></div>
-    <div id="celebration-player"></div>
-  </div>
+  <!-- Cuadros de reproducción ocultos (no se muestran en pantalla) -->
+  <div id="waiting-hidden-stage" class="hidden-player"></div>
+  <div id="celebration-hidden-stage" class="hidden-player"></div>
 
-  <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:06:00 (4:06 PM)
-    const targetDate = new Date(2026, 10, 30, 16, 6, 0).getTime();
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:10:00 (4:10 PM)
+    const targetDate = new Date(2026, 10, 30, 16, 10, 0).getTime();
 
-    const WAITING_VIDEO_ID = '_6-_y6DTahc';
-    const CELEBRATION_VIDEO_ID = 'ONka4Ti_UWU';
+    const WAITING_EMBED_SRC = 'https://www.youtube.com/embed/_6-_y6DTahc?si=DQtcgVpVzajvLu2I&autoplay=1&enablejsapi=1&loop=1&playlist=_6-_y6DTahc';
+    const CELEBRATION_EMBED_SRC = 'https://www.youtube.com/embed/ONka4Ti_UWU?si=IaH0Ajv8belPOsf6&controls=0&autoplay=1&enablejsapi=1';
 
-    let waitingPlayer = null;
-    let celebrationPlayer = null;
-    let ytReady = false;
     let isRevealed = false;
-    let waitingRequested = false;
-    let celebrationRequested = false;
+    let celebrationStarted = false;
     let songEndedHandled = false;
-    let songProgressMonitor = null;
 
     const hoursEl = document.getElementById('hours');
     const minutesEl = document.getElementById('minutes');
@@ -273,99 +267,55 @@
     const revealSection = document.getElementById('reveal-section');
     const waitingBtn = document.getElementById('play-waiting-btn');
     const celebrationBtn = document.getElementById('play-celebration-btn');
+    const waitingHiddenStage = document.getElementById('waiting-hidden-stage');
+    const celebrationHiddenStage = document.getElementById('celebration-hidden-stage');
     const afterSongMessage = document.getElementById('after-song-message');
+
+    function buildIframe(src) {
+      const iframe = document.createElement('iframe');
+      iframe.width = '560';
+      iframe.height = '315';
+      iframe.src = src;
+      iframe.title = 'YouTube video player';
+      iframe.frameBorder = '0';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      iframe.allowFullscreen = true;
+      return iframe;
+    }
 
     function onSongComplete() {
       if (songEndedHandled) return;
       songEndedHandled = true;
-      clearInterval(songProgressMonitor);
       stopConfetti();
       afterSongMessage.style.display = 'block';
     }
 
-    function onYouTubeIframeAPIReady() {
-      ytReady = true;
-
-      waitingPlayer = new YT.Player('waiting-player', {
-        height: '1',
-        width: '1',
-        videoId: WAITING_VIDEO_ID,
-        playerVars: {
-          autoplay: 0,
-          controls: 0,
-          loop: 1,
-          playlist: WAITING_VIDEO_ID
-        },
-        events: {
-          onReady: () => {
-            if (!isRevealed && waitingRequested && typeof waitingPlayer.playVideo === 'function') {
-              waitingPlayer.unMute();
-              waitingPlayer.setVolume(100);
-              waitingPlayer.playVideo();
-            }
-          }
-        }
-      });
-
-      celebrationPlayer = new YT.Player('celebration-player', {
-        height: '1',
-        width: '1',
-        videoId: CELEBRATION_VIDEO_ID,
-        playerVars: {
-          autoplay: 0,
-          controls: 0,
-          loop: 0
-        },
-        events: {
-          onReady: () => {
-            if (isRevealed && celebrationRequested) {
-              playCelebrationSong();
-            }
-          },
-          onStateChange: (event) => {
-            if (event.data === YT.PlayerState.ENDED) {
-              onSongComplete();
-            }
-          }
-        }
-      });
-    }
-
-    function startWaitingMusic() {
-      waitingRequested = true;
-      waitingBtn.style.display = 'none';
-      if (ytReady && waitingPlayer && typeof waitingPlayer.playVideo === 'function') {
-        waitingPlayer.unMute();
-        waitingPlayer.setVolume(100);
-        waitingPlayer.playVideo();
-      }
-    }
-
-    function playCelebrationSong() {
-      if (!ytReady || !celebrationPlayer || typeof celebrationPlayer.playVideo !== 'function') return;
-      celebrationPlayer.unMute();
-      celebrationPlayer.setVolume(100);
-      celebrationPlayer.playVideo();
-
-      clearInterval(songProgressMonitor);
-      songProgressMonitor = setInterval(() => {
-        if (!celebrationPlayer || typeof celebrationPlayer.getDuration !== 'function') return;
-        const duration = celebrationPlayer.getDuration();
-        const current = celebrationPlayer.getCurrentTime();
-        if (duration > 0 && current >= duration - 0.35) {
+    window.addEventListener('message', (event) => {
+      if (!event.data || typeof event.data !== 'string') return;
+      try {
+        const data = JSON.parse(event.data);
+        if (celebrationStarted && data.event === 'infoDelivery' && data.info && data.info.playerState === 0) {
           onSongComplete();
         }
-      }, 250);
+      } catch (_) {}
+    });
+
+    function startWaitingMusic() {
+      waitingBtn.style.display = 'none';
+      waitingHiddenStage.innerHTML = '';
+      waitingHiddenStage.appendChild(buildIframe(WAITING_EMBED_SRC));
     }
 
     function startCelebrationMusic() {
-      celebrationRequested = true;
       celebrationBtn.style.display = 'none';
-      if (waitingPlayer && typeof waitingPlayer.stopVideo === 'function') {
-        waitingPlayer.stopVideo();
-      }
+      celebrationStarted = true;
+      waitingHiddenStage.innerHTML = '';
+
+      celebrationHiddenStage.innerHTML = '';
+      celebrationHiddenStage.appendChild(buildIframe(CELEBRATION_EMBED_SRC));
+
       startConfetti();
-      playCelebrationSong();
     }
 
     function revealDecision() {
@@ -374,11 +324,7 @@
       clearInterval(timer);
       countdownSection.style.display = 'none';
       revealSection.style.display = 'block';
-      if (waitingPlayer && typeof waitingPlayer.stopVideo === 'function') {
-        waitingPlayer.stopVideo();
-      }
-      startConfetti();
-      playCelebrationSong();
+      waitingHiddenStage.innerHTML = '';
     }
 
     function updateCountdown() {
