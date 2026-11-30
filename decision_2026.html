@@ -172,3 +172,294 @@
       border: 1px solid rgba(34, 197, 94, 0.38);
       color: #bbf7d0;
       font-size: 1.15rem;
+      font-weight: 600;
+      animation: fadeInScale 0.8s ease forwards;
+    }
+
+    .hidden-player {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      left: -9999px;
+      overflow: hidden;
+    }
+
+    @keyframes fadeInScale {
+      from {
+        opacity: 0;
+        transform: scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="card">
+    <p class="subtitle">Cuenta Regresiva</p>
+    <h1>Mi decisión final es...</h1>
+
+    <div id="countdown-section">
+      <div class="countdown">
+        <div class="time-box">
+          <span id="hours">00</span>
+          <small>Horas</small>
+        </div>
+        <div class="time-box">
+          <span id="minutes">00</span>
+          <small>Minutos</small>
+        </div>
+        <div class="time-box">
+          <span id="seconds">00</span>
+          <small>Segundos</small>
+        </div>
+      </div>
+      <p class="target-note">Se revelará hoy a las 4:29 PM</p>
+
+      <div class="controls">
+        <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
+          Reproducir
+        </button>
+      </div>
+    </div>
+
+    <div id="reveal-section" class="reveal">
+      <div class="career">Ingeniería en Ciencias de la Computación</div>
+      <div class="university">Universidad Don Bosco (UDB)</div>
+
+      <div class="controls" style="margin-top: 28px;">
+        <button type="button" class="btn btn-primary" id="play-celebration-btn" onclick="startCelebrationMusic()">
+          Reproducir
+        </button>
+      </div>
+
+      <div id="after-song-message" class="after-song-message">
+        Este es el comienzo de una nueva etapa.
+      </div>
+    </div>
+  </div>
+
+  <!-- Cuadros de reproducción ocultos -->
+  <div id="waiting-hidden-stage" class="hidden-player"></div>
+  <div id="celebration-hidden-stage" class="hidden-player"></div>
+
+  <script>
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:29:00 (4:29 PM)
+    const targetDate = new Date(2026, 10, 30, 16, 29, 0).getTime();
+
+    const WAITING_EMBED_SRC = 'https://www.youtube.com/embed/_6-_y6DTahc?si=DQtcgVpVzajvLu2I&autoplay=1&enablejsapi=1&loop=1&playlist=_6-_y6DTahc';
+    const CELEBRATION_EMBED_SRC = 'https://www.youtube.com/embed/ONka4Ti_UWU?si=IaH0Ajv8belPOsf6&controls=0&autoplay=1&enablejsapi=1';
+
+    let isRevealed = false;
+    let celebrationStarted = false;
+    let songEndedHandled = false;
+    let songEndBackupTimer = null;
+
+    const hoursEl = document.getElementById('hours');
+    const minutesEl = document.getElementById('minutes');
+    const secondsEl = document.getElementById('seconds');
+    const countdownSection = document.getElementById('countdown-section');
+    const revealSection = document.getElementById('reveal-section');
+    const waitingBtn = document.getElementById('play-waiting-btn');
+    const celebrationBtn = document.getElementById('play-celebration-btn');
+    const waitingHiddenStage = document.getElementById('waiting-hidden-stage');
+    const celebrationHiddenStage = document.getElementById('celebration-hidden-stage');
+    const afterSongMessage = document.getElementById('after-song-message');
+
+    function buildIframe(src) {
+      const iframe = document.createElement('iframe');
+      iframe.width = '560';
+      iframe.height = '315';
+      iframe.src = src;
+      iframe.title = 'YouTube video player';
+      iframe.frameBorder = '0';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      iframe.allowFullscreen = true;
+      iframe.addEventListener('load', () => {
+        try {
+          iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
+          iframe.contentWindow.postMessage(JSON.stringify({
+            event: 'command',
+            func: 'addEventListener',
+            args: ['onStateChange']
+          }), '*');
+        } catch (_) {}
+      });
+      return iframe;
+    }
+
+    function onSongComplete() {
+      if (songEndedHandled) return;
+      songEndedHandled = true;
+      clearTimeout(songEndBackupTimer);
+      stopConfetti();
+      afterSongMessage.style.display = 'block';
+    }
+
+    function scheduleEndFallback(durationSeconds) {
+      clearTimeout(songEndBackupTimer);
+      if (durationSeconds && durationSeconds > 0 && !songEndedHandled) {
+        songEndBackupTimer = setTimeout(onSongComplete, durationSeconds * 1000 + 800);
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      if (!event.data) return;
+      let data = event.data;
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch (_) {
+          return;
+        }
+      }
+      if (!celebrationStarted || typeof data !== 'object') return;
+
+      if (data.info && typeof data.info.duration === 'number' && data.info.duration > 0) {
+        const remaining = data.info.duration - (data.info.currentTime || 0);
+        if (remaining > 0) {
+          scheduleEndFallback(remaining);
+        }
+      }
+
+      if (data.event === 'onStateChange' && data.info === 0) {
+        onSongComplete();
+      } else if (data.event === 'infoDelivery' && data.info && data.info.playerState === 0) {
+        onSongComplete();
+      }
+    });
+
+    function startWaitingMusic() {
+      waitingBtn.style.display = 'none';
+      waitingHiddenStage.innerHTML = '';
+      waitingHiddenStage.appendChild(buildIframe(WAITING_EMBED_SRC));
+    }
+
+    function mountCelebrationPlayer() {
+      if (songEndedHandled) return;
+      celebrationStarted = true;
+      waitingHiddenStage.innerHTML = '';
+
+      celebrationHiddenStage.innerHTML = '';
+      celebrationHiddenStage.appendChild(buildIframe(CELEBRATION_EMBED_SRC));
+
+      startConfetti();
+      scheduleEndFallback(240);
+    }
+
+    function startCelebrationMusic() {
+      celebrationBtn.style.display = 'none';
+      mountCelebrationPlayer();
+    }
+
+    function revealDecision() {
+      if (isRevealed) return;
+      isRevealed = true;
+      clearInterval(timer);
+      countdownSection.style.display = 'none';
+      revealSection.style.display = 'block';
+      waitingHiddenStage.innerHTML = '';
+
+      mountCelebrationPlayer();
+    }
+
+    function updateCountdown() {
+      const now = new Date().getTime();
+      const distance = targetDate - now;
+
+      if (distance <= 0) {
+        revealDecision();
+        return;
+      }
+
+      const hours = Math.floor(distance / (1000 * 60 * 60));
+      const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+      hoursEl.textContent = String(hours).padStart(2, '0');
+      minutesEl.textContent = String(minutes).padStart(2, '0');
+      secondsEl.textContent = String(seconds).padStart(2, '0');
+    }
+
+    // Confeti abundante hasta que termine la segunda canción
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiAnimationId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const colors = ['#38bdf8', '#22c55e', '#facc15', '#f472b6', '#a855f7', '#fb923c', '#ef4444'];
+
+    function createConfettiPieces(count = 420) {
+      const pieces = [];
+      for (let i = 0; i < count; i++) {
+        pieces.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * -canvas.height,
+          w: Math.random() * 11 + 6,
+          h: Math.random() * 7 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          speedY: Math.random() * 3.8 + 2.2,
+          speedX: (Math.random() - 0.5) * 3.5,
+          rotation: Math.random() * 360,
+          rotationSpeed: (Math.random() - 0.5) * 11
+        });
+      }
+      return pieces;
+    }
+
+    function drawConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces.forEach((p) => {
+        p.y += p.speedY;
+        p.x += p.speedX;
+        p.rotation += p.rotationSpeed;
+
+        if (p.y > canvas.height + 20) {
+          p.y = -20;
+          p.x = Math.random() * canvas.width;
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+
+      confettiAnimationId = requestAnimationFrame(drawConfetti);
+    }
+
+    function stopConfetti() {
+      cancelAnimationFrame(confettiAnimationId);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.style.display = 'none';
+    }
+
+    function startConfetti() {
+      if (songEndedHandled) return;
+      canvas.style.display = 'block';
+      confettiPieces = createConfettiPieces(420);
+      cancelAnimationFrame(confettiAnimationId);
+      drawConfetti();
+    }
+
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+  </script>
+</body>
+</html>
