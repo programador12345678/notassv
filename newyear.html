@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuenta Regresiva - Año Nuevo</title>
+  <title>Año Nuevo 2027</title>
   <style>
     * {
       box-sizing: border-box;
@@ -113,11 +113,12 @@
 
     .hidden-player {
       position: fixed;
-      width: 1px;
-      height: 1px;
-      opacity: 0;
+      width: 16px;
+      height: 16px;
+      opacity: 0.001;
       pointer-events: none;
-      left: -9999px;
+      bottom: 0;
+      right: 0;
       overflow: hidden;
     }
   </style>
@@ -138,7 +139,7 @@
   <div id="final-bg-wrapper" class="video-bg-wrapper"></div>
 
   <div id="countdown-card" class="card">
-    <p class="subtitle">Cuenta Regresiva</p>
+    <p class="subtitle">Año Nuevo 2027</p>
     <h1>Falta poco...</h1>
 
     <div class="countdown">
@@ -165,11 +166,11 @@
     // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 17:35:00 (5:35 PM)
     const targetDate = new Date(2026, 10, 30, 17, 35, 0).getTime();
 
-    const EARLY_SONG_SRC = 'https://www.youtube.com/embed/5-EuMi9-nSw?si=LuLNoNecakr0Uvy1&autoplay=1&enablejsapi=1&loop=1&playlist=5-EuMi9-nSw';
-    const FIVE_MIN_SONG_SRC = 'https://www.youtube.com/embed/YJvOC9CgwFM?si=3e202_TaRTeVwvyu&autoplay=1&enablejsapi=1';
-    const EXTRA_BG_SONG_SRC = 'https://www.youtube.com/embed/6ePmBxGdJaI?si=-FBUPooxj88fE_mT&autoplay=1&enablejsapi=1&loop=1&playlist=6ePmBxGdJaI';
+    const EARLY_SONG_SRC = 'https://www.youtube.com/embed/5-EuMi9-nSw?si=LuLNoNecakr0Uvy1&autoplay=1&enablejsapi=1&loop=1&playlist=5-EuMi9-nSw&playsinline=1';
+    const FIVE_MIN_SONG_SRC = 'https://www.youtube.com/embed/YJvOC9CgwFM?si=3e202_TaRTeVwvyu&autoplay=1&enablejsapi=1&playsinline=1';
+    const EXTRA_BG_SONG_SRC = 'https://www.youtube.com/embed/6ePmBxGdJaI?si=-FBUPooxj88fE_mT&autoplay=1&enablejsapi=1&loop=1&playlist=6ePmBxGdJaI&playsinline=1';
     const FINAL_BG_VIDEO_SRC = 'https://www.youtube.com/embed/QY4PbFpdHNI?si=78SE2_9bXMx7tLEt&autoplay=1&mute=1&loop=1&playlist=QY4PbFpdHNI&controls=0&playsinline=1';
-    const FINAL_SONG_SRC = 'https://www.youtube.com/embed/r-8g3OfNMdg?si=_igewOJOpljTdPXe&autoplay=1&enablejsapi=1&loop=1&playlist=r-8g3OfNMdg';
+    const FINAL_SONG_SRC = 'https://www.youtube.com/embed/r-8g3OfNMdg?si=_igewOJOpljTdPXe&autoplay=1&enablejsapi=1&loop=1&playlist=r-8g3OfNMdg&playsinline=1';
 
     const hoursEl = document.getElementById('hours');
     const minutesEl = document.getElementById('minutes');
@@ -181,11 +182,32 @@
     const audioStageFallback = document.getElementById('audio-stage-fallback');
 
     let currentAudioMode = 'none'; // 'early' | 'fiveMin' | 'extraBg' | 'final'
+    let activeAudioSrc = '';
     let finishedTriggered = false;
     let lastSpokenSecond = null;
     let fiveMinFallbackTimer = null;
 
-    function buildIframe(src, attachEvents = false) {
+    function sendPlayerCommand(iframe, func, args = []) {
+      if (!iframe || !iframe.contentWindow) return;
+      try {
+        iframe.contentWindow.postMessage(JSON.stringify({
+          event: 'command',
+          func,
+          args
+        }), '*');
+      } catch (_) {}
+    }
+
+    function forcePlayAllAudio() {
+      const iframes = document.querySelectorAll('#audio-stage-main iframe, #audio-stage-fallback iframe');
+      iframes.forEach((iframe) => {
+        sendPlayerCommand(iframe, 'unMute');
+        sendPlayerCommand(iframe, 'setVolume', [100]);
+        sendPlayerCommand(iframe, 'playVideo');
+      });
+    }
+
+    function buildIframe(src, attachEvents = false, isAudio = false) {
       const iframe = document.createElement('iframe');
       iframe.width = '560';
       iframe.height = '315';
@@ -196,34 +218,63 @@
       iframe.referrerPolicy = 'strict-origin-when-cross-origin';
       iframe.allowFullscreen = true;
 
-      if (attachEvents) {
-        iframe.addEventListener('load', () => {
-          try {
-            iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
+      iframe.addEventListener('load', () => {
+        try {
+          iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
+          if (attachEvents) {
             iframe.contentWindow.postMessage(JSON.stringify({
               event: 'command',
               func: 'addEventListener',
               args: ['onStateChange']
             }), '*');
-          } catch (_) {}
-        });
-      }
+          }
+          if (isAudio) {
+            sendPlayerCommand(iframe, 'unMute');
+            sendPlayerCommand(iframe, 'setVolume', [100]);
+            sendPlayerCommand(iframe, 'playVideo');
+          }
+        } catch (_) {}
+      });
 
       return iframe;
     }
 
     function setMainAudio(src, attachEvents = false) {
+      activeAudioSrc = src;
       audioStageMain.innerHTML = '';
-      audioStageMain.appendChild(buildIframe(src, attachEvents));
+      audioStageMain.appendChild(buildIframe(src, attachEvents, true));
     }
 
     function switchToExtraBgSongIfNeeded() {
       if (finishedTriggered || currentAudioMode === 'extraBg') return;
       currentAudioMode = 'extraBg';
+      activeAudioSrc = EXTRA_BG_SONG_SRC;
       clearTimeout(fiveMinFallbackTimer);
+      audioStageMain.innerHTML = '';
       audioStageFallback.innerHTML = '';
-      audioStageFallback.appendChild(buildIframe(EXTRA_BG_SONG_SRC, false));
+      audioStageFallback.appendChild(buildIframe(EXTRA_BG_SONG_SRC, false, true));
     }
+
+    // Reintentar reproducir si el navegador bloqueó el autoplay hasta que haya interacción
+    function unlockAudioOnInteraction() {
+      forcePlayAllAudio();
+      if (activeAudioSrc && audioStageMain.children.length === 0 && audioStageFallback.children.length === 0) {
+        if (currentAudioMode === 'extraBg') {
+          audioStageFallback.appendChild(buildIframe(EXTRA_BG_SONG_SRC, false, true));
+        } else {
+          audioStageMain.appendChild(buildIframe(activeAudioSrc, currentAudioMode === 'fiveMin', true));
+        }
+      }
+      if (lastSpokenSecond !== null && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.resume();
+        } catch (_) {}
+      }
+    }
+
+    ['pointerdown', 'click', 'keydown', 'touchstart'].forEach((evt) => {
+      window.addEventListener(evt, unlockAudioOnInteraction, { passive: true });
+    });
 
     window.addEventListener('message', (event) => {
       if (!event.data || finishedTriggered) return;
@@ -256,6 +307,7 @@
     function speakText(text) {
       if (!('speechSynthesis' in window)) return;
       try {
+        window.speechSynthesis.resume();
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = 'es-ES';
@@ -268,7 +320,6 @@
       if (currentAudioMode === 'fiveMin' || currentAudioMode === 'extraBg' || finishedTriggered) return;
       currentAudioMode = 'fiveMin';
       setMainAudio(FIVE_MIN_SONG_SRC, true);
-      // Respaldo por si el video dura menos que el tiempo restante
       clearTimeout(fiveMinFallbackTimer);
       fiveMinFallbackTimer = setTimeout(switchToExtraBgSongIfNeeded, Math.max(1000, secondsLeft * 1000));
     }
@@ -290,14 +341,15 @@
       audioStageMain.innerHTML = '';
       audioStageFallback.innerHTML = '';
       currentAudioMode = 'final';
+      activeAudioSrc = FINAL_SONG_SRC;
 
       // Mostrar video animado final sin audio en bucle
       finalBgWrapper.innerHTML = '';
-      finalBgWrapper.appendChild(buildIframe(FINAL_BG_VIDEO_SRC, false));
+      finalBgWrapper.appendChild(buildIframe(FINAL_BG_VIDEO_SRC, false, false));
       finalBgWrapper.style.display = 'block';
 
       // Reproducir canción final en bucle
-      audioStageMain.appendChild(buildIframe(FINAL_SONG_SRC, false));
+      audioStageMain.appendChild(buildIframe(FINAL_SONG_SRC, false, true));
     }
 
     function updateCountdown() {
