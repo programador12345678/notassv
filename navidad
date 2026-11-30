@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cuenta Regresiva - Navidad 2026</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #1e3a2f, #090d16);
+      color: #f8fafc;
+      padding: 20px;
+      text-align: center;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+
+    .card {
+      position: relative;
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+      border-radius: 22px;
+      padding: 45px 35px;
+      max-width: 700px;
+      width: 100%;
+      backdrop-filter: blur(12px);
+    }
+
+    .subtitle {
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      font-size: 0.92rem;
+      color: #34d399;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+
+    h1 {
+      font-size: 2.35rem;
+      margin-bottom: 30px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .countdown {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .time-box {
+      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 18px 20px;
+      min-width: 100px;
+    }
+
+    .time-box span {
+      display: block;
+      font-size: 2.45rem;
+      font-weight: 800;
+      color: #34d399;
+      line-height: 1.1;
+    }
+
+    .time-box small {
+      display: block;
+      margin-top: 6px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #94a3b8;
+    }
+
+    .target-note {
+      margin-top: 12px;
+      font-size: 0.92rem;
+      color: #94a3b8;
+    }
+
+    .controls {
+      margin-top: 22px;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 12px 24px;
+      border-radius: 10px;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: #1e293b;
+      color: #f8fafc;
+      cursor: pointer;
+      font-size: 0.94rem;
+      font-weight: 600;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .btn:hover {
+      background: #334155;
+      transform: translateY(-1px);
+    }
+
+    .christmas-reveal {
+      display: none;
+      animation: fadeInScale 0.9s ease forwards;
+    }
+
+    .merry-christmas {
+      font-size: 3rem;
+      font-weight: 900;
+      margin: 14px 0 18px;
+      line-height: 1.2;
+      background: linear-gradient(90deg, #ef4444, #facc15, #34d399, #38bdf8, #ef4444);
+      background-size: 250% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: fadeInScale 0.9s ease forwards, shineText 4s linear infinite, gentleFloat 2.6s ease-in-out infinite;
+    }
+
+    .christmas-badge {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #fef08a;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      display: inline-block;
+      padding: 10px 24px;
+      border-radius: 999px;
+      margin-top: 6px;
+      animation: pulseGlow 2.2s ease-in-out infinite;
+    }
+
+    .hidden-player {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      left: -9999px;
+      overflow: hidden;
+    }
+
+    @keyframes fadeInScale {
+      from {
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes shineText {
+      to {
+        background-position: 250% center;
+      }
+    }
+
+    @keyframes gentleFloat {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-8px);
+      }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 12px rgba(250, 204, 21, 0.2);
+      }
+      50% {
+        box-shadow: 0 0 24px rgba(250, 204, 21, 0.5);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="card">
+    <p class="subtitle">Navidad 2026</p>
+    <h1>Falta poco para Navidad...</h1>
+
+    <div id="countdown-section">
+      <div class="countdown">
+        <div class="time-box">
+          <span id="days">00</span>
+          <small>Días</small>
+        </div>
+        <div class="time-box">
+          <span id="hours">00</span>
+          <small>Horas</small>
+        </div>
+        <div class="time-box">
+          <span id="minutes">00</span>
+          <small>Minutos</small>
+        </div>
+        <div class="time-box">
+          <span id="seconds">00</span>
+          <small>Segundos</small>
+        </div>
+      </div>
+      <p class="target-note">Termina hoy a las 4:45 PM</p>
+
+      <div class="controls">
+        <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
+          Reproducir música previa
+        </button>
+      </div>
+    </div>
+
+    <div id="christmas-section" class="christmas-reveal">
+      <div class="merry-christmas">¡Feliz Navidad!</div>
+      <div class="christmas-badge">Que la paz y la alegría lleguen a tu hogar</div>
+    </div>
+  </div>
+
+  <!-- Cuadros de reproducción ocultos -->
+  <div id="waiting-hidden-stage" class="hidden-player"></div>
+  <div id="christmas-hidden-stage" class="hidden-player"></div>
+
+  <script>
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:45:00 (4:45 PM)
+    const targetDate = new Date(2026, 10, 30, 16, 45, 0).getTime();
+
+    const WAITING_EMBED_SRC = 'https://www.youtube.com/embed/MUaEUJUtwtw?si=qc7TxkkkPSdmk6Ce&autoplay=1&enablejsapi=1&loop=1&playlist=MUaEUJUtwtw';
+    const CHRISTMAS_EMBED_SRC = 'https://www.youtube.com/embed/cRbLtqbPYjU?si=wj1Vo_25-NkuMYLk&autoplay=1&enablejsapi=1';
+
+    let christmasTriggered = false;
+
+    const daysEl = document.getElementById('days');
+    const hoursEl = document.getElementById('hours');
+    const minutesEl = document.getElementById('minutes');
+    const secondsEl = document.getElementById('seconds');
+    const countdownSection = document.getElementById('countdown-section');
+    const christmasSection = document.getElementById('christmas-section');
+    const waitingBtn = document.getElementById('play-waiting-btn');
+    const waitingHiddenStage = document.getElementById('waiting-hidden-stage');
+    const christmasHiddenStage = document.getElementById('christmas-hidden-stage');
+
+    function buildIframe(src) {
+      const iframe = document.createElement('iframe');
+      iframe.width = '560';
+      iframe.height = '315';
+      iframe.src = src;
+      iframe.title = 'YouTube video player';
+      iframe.frameBorder = '0';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      iframe.allowFullscreen = true;
+      return iframe;
+    }
+
+    function startWaitingMusic() {
+      if (christmasTriggered) return;
+      waitingBtn.style.display = 'none';
+      waitingHiddenStage.innerHTML = '';
+      waitingHiddenStage.appendChild(buildIframe(WAITING_EMBED_SRC));
+    }
+
+    function triggerChristmas() {
+      if (christmasTriggered) return;
+      christmasTriggered = true;
+      clearInterval(timer);
+
+      countdownSection.style.display = 'none';
+      christmasSection.style.display = 'block';
+
+      // Detener música previa y reproducir automáticamente la canción navideña
+      waitingHiddenStage.innerHTML = '';
+      christmasHiddenStage.innerHTML = '';
+      christmasHiddenStage.appendChild(buildIframe(CHRISTMAS_EMBED_SRC));
+
+      startConfetti();
+    }
+
+    function updateCountdown() {
+      const now = new Date().getTime();
+      const distance = targetDate - now;
+
+      if (distance <= 0) {
+        triggerChristmas();
+        return;
+      }
+
+      const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+      daysEl.textContent = String(days).padStart(2, '0');
+      hoursEl.textContent = String(hours).padStart(2, '0');
+      minutesEl.textContent = String(minutes).padStart(2, '0');
+      secondsEl.textContent = String(seconds).padStart(2, '0');
+    }
+
+    // Confeti festivo navideño
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiAnimationId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const colors = ['#ef4444', '#22c55e', '#facc15', '#38bdf8', '#f8fafc', '#fb923c'];
+
+    function createConfettiPieces(count = 400) {
+      const pieces = [];
+      for (let i = 0; i < count; i++) {
+        pieces.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * -canvas.height,
+          w: Math.random() * 11 + 6,
+          h: Math.random() * 7 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          speedY: Math.random() * 3.6 + 2.0,
+          speedX: (Math.random() - 0.5) * 3.2,
+          rotation: Math.random() * 360,
+          rotationSpeed: (Math.random() - 0.5) * 10
+        });
+      }
+      return pieces;
+    }
+
+    function drawConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces.forEach((p) => {
+        p.y += p.speedY;
+        p.x += p.speedX;
+        p.rotation += p.rotationSpeed;
+
+        if (p.y > canvas.height + 20) {
+          p.y = -20;
+          p.x = Math.random() * canvas.width;
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+
+      confettiAnimationId = requestAnimationFrame(drawConfetti);
+    }
+
+    function startConfetti() {
+      canvas.style.display = 'block';
+      confettiPieces = createConfettiPieces(400);
+      cancelAnimationFrame(confettiAnimationId);
+      drawConfetti();
+    }
+
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+  </script>
+</body>
+</html>
