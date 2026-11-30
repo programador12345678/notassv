@@ -89,7 +89,21 @@
       color: #64748b;
     }
 
-    /* Sección oculta hasta las 7:30 PM */
+    .test-btn {
+      margin-top: 22px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: #334155;
+      color: #f8fafc;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .test-btn:hover {
+      background: #475569;
+    }
+
     .reveal {
       display: none;
       animation: fadeInScale 0.9s ease forwards;
@@ -132,7 +146,6 @@
     <p class="subtitle">Cuenta Regresiva</p>
     <h1>Mi decisión final es...</h1>
 
-    <!-- Contador -->
     <div id="countdown-section">
       <div class="countdown">
         <div class="time-box">
@@ -144,52 +157,4 @@
           <small>Minutos</small>
         </div>
         <div class="time-box">
-          <span id="seconds">00</span>
-          <small>Segundos</small>
-        </div>
-      </div>
-      <p class="target-note">Se revelará hoy a las 7:30 PM</p>
-    </div>
-
-    <!-- Resultado revelado después de las 7:30 PM -->
-    <div id="reveal-section" class="reveal">
-      <div class="career">Ingeniería en Ciencias de la Computación</div>
-      <div class="university">Universidad Don Bosco (UDB)</div>
-    </div>
-  </div>
-
-  <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 19:30:00 (7:30 PM)
-    const targetDate = new Date(2026, 10, 30, 19, 30, 0).getTime();
-
-    const hoursEl = document.getElementById('hours');
-    const minutesEl = document.getElementById('minutes');
-    const secondsEl = document.getElementById('seconds');
-    const countdownSection = document.getElementById('countdown-section');
-    const revealSection = document.getElementById('reveal-section');
-
-    function updateCountdown() {
-      const now = new Date().getTime();
-      const distance = targetDate - now;
-
-      if (distance <= 0) {
-        clearInterval(timer);
-        countdownSection.style.display = 'none';
-        revealSection.style.display = 'block';
-        return;
-      }
-
-      const hours = Math.floor(distance / (1000 * 60 * 60));
-      const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-
-      hoursEl.textContent = String(hours).padStart(2, '0');
-      minutesEl.textContent = String(minutes).padStart(2, '0');
-      secondsEl.textContent = String(seconds).padStart(2, '0');
-    }
-
-    updateCountdown();
-    const timer = setInterval(updateCountdown, 1000);
-  </script>
-</body>
-</html>
+          <span id="
