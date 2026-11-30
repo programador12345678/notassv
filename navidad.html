@@ -17,12 +17,45 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at top, #1e3a2f, #090d16);
+      background: #090d16;
       color: #f8fafc;
       padding: 20px;
       text-align: center;
       overflow-x: hidden;
       position: relative;
+    }
+
+    .video-bg-wrapper {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .video-bg-wrapper iframe {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100vw;
+      height: 56.25vw;
+      min-height: 100vh;
+      min-width: 177.77vh;
+      transform: translate(-50%, -50%);
+      border: 0;
+      pointer-events: none;
+    }
+
+    .video-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background: rgba(9, 13, 22, 0.42);
+      pointer-events: none;
+    }
+
+    #christmas-bg-wrapper {
+      display: none;
     }
 
     #confetti-canvas {
@@ -39,14 +72,14 @@
     .card {
       position: relative;
       z-index: 10;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(52, 211, 153, 0.3);
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(52, 211, 153, 0.35);
       box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
       border-radius: 22px;
       padding: 45px 35px;
       max-width: 700px;
       width: 100%;
-      backdrop-filter: blur(12px);
+      backdrop-filter: blur(10px);
     }
 
     .subtitle {
@@ -74,8 +107,8 @@
     }
 
     .time-box {
-      background: #1e293b;
-      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 14px;
       padding: 18px 20px;
       min-width: 100px;
@@ -95,13 +128,13 @@
       font-size: 0.78rem;
       text-transform: uppercase;
       letter-spacing: 1.5px;
-      color: #94a3b8;
+      color: #cbd5e1;
     }
 
     .target-note {
       margin-top: 12px;
       font-size: 0.92rem;
-      color: #94a3b8;
+      color: #cbd5e1;
     }
 
     .controls {
@@ -115,7 +148,7 @@
     .btn {
       padding: 12px 24px;
       border-radius: 10px;
-      border: 1px solid rgba(52, 211, 153, 0.4);
+      border: 1px solid rgba(52, 211, 153, 0.45);
       background: #1e293b;
       color: #f8fafc;
       cursor: pointer;
@@ -151,8 +184,8 @@
       font-size: 1.25rem;
       font-weight: 600;
       color: #fef08a;
-      background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(250, 204, 21, 0.45);
+      background: rgba(239, 68, 68, 0.22);
+      border: 1px solid rgba(250, 204, 21, 0.5);
       display: inline-block;
       padding: 10px 24px;
       border-radius: 999px;
@@ -198,15 +231,30 @@
 
     @keyframes pulseGlow {
       0%, 100% {
-        box-shadow: 0 0 12px rgba(250, 204, 21, 0.2);
+        box-shadow: 0 0 12px rgba(250, 204, 21, 0.25);
       }
       50% {
-        box-shadow: 0 0 24px rgba(250, 204, 21, 0.5);
+        box-shadow: 0 0 24px rgba(250, 204, 21, 0.55);
       }
     }
   </style>
 </head>
 <body>
+  <!-- Fondo de video en cuenta regresiva (sin audio) -->
+  <div id="countdown-bg-wrapper" class="video-bg-wrapper">
+    <iframe
+      src="https://www.youtube.com/embed/o6waUCc-dvA?si=Ow6KuN8WFCrroKqO&autoplay=1&mute=1&loop=1&playlist=o6waUCc-dvA&controls=0&playsinline=1"
+      title="Fondo cuenta regresiva"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      referrerpolicy="strict-origin-when-cross-origin"
+      allowfullscreen>
+    </iframe>
+  </div>
+
+  <!-- Fondo de animación navideña al terminar la cuenta regresiva (sin audio) -->
+  <div id="christmas-bg-wrapper" class="video-bg-wrapper"></div>
+
+  <div class="video-overlay"></div>
   <canvas id="confetti-canvas"></canvas>
 
   <div class="card">
@@ -232,11 +280,11 @@
           <small>Segundos</small>
         </div>
       </div>
-      <p class="target-note">Termina hoy a las 4:45 PM</p>
+      <p class="target-note">Termina hoy a las 5:15 PM</p>
 
       <div class="controls">
         <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
-          Reproducir música previa
+          Reproducir canción previa
         </button>
       </div>
     </div>
@@ -247,16 +295,17 @@
     </div>
   </div>
 
-  <!-- Cuadros de reproducción ocultos -->
+  <!-- Audios ocultos -->
   <div id="waiting-hidden-stage" class="hidden-player"></div>
-  <div id="christmas-hidden-stage" class="hidden-player"></div>
+  <div id="christmas-audio-stage" class="hidden-player"></div>
 
   <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:45:00 (4:45 PM)
-    const targetDate = new Date(2026, 10, 30, 16, 45, 0).getTime();
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 17:15:00 (5:15 PM)
+    const targetDate = new Date(2026, 10, 30, 17, 15, 0).getTime();
 
-    const WAITING_EMBED_SRC = 'https://www.youtube.com/embed/MUaEUJUtwtw?si=qc7TxkkkPSdmk6Ce&autoplay=1&enablejsapi=1&loop=1&playlist=MUaEUJUtwtw';
-    const CHRISTMAS_EMBED_SRC = 'https://www.youtube.com/embed/cRbLtqbPYjU?si=wj1Vo_25-NkuMYLk&autoplay=1&enablejsapi=1';
+    const WAITING_AUDIO_SRC = 'https://www.youtube.com/embed/MUaEUJUtwtw?si=YqWU0gmLqbaSX2qw&autoplay=1&enablejsapi=1&loop=1&playlist=MUaEUJUtwtw';
+    const CHRISTMAS_BG_SRC = 'https://www.youtube.com/embed/ymMj1tfE4YY?si=Z0AK7rGExB6plE1v&autoplay=1&mute=1&loop=1&playlist=ymMj1tfE4YY&controls=0&playsinline=1';
+    const CHRISTMAS_AUDIO_SRC = 'https://www.youtube.com/embed/cRbLtqbPYjU?si=hI-An125K_UEcf2V&autoplay=1&enablejsapi=1';
 
     let christmasTriggered = false;
 
@@ -266,9 +315,11 @@
     const secondsEl = document.getElementById('seconds');
     const countdownSection = document.getElementById('countdown-section');
     const christmasSection = document.getElementById('christmas-section');
+    const countdownBgWrapper = document.getElementById('countdown-bg-wrapper');
+    const christmasBgWrapper = document.getElementById('christmas-bg-wrapper');
     const waitingBtn = document.getElementById('play-waiting-btn');
     const waitingHiddenStage = document.getElementById('waiting-hidden-stage');
-    const christmasHiddenStage = document.getElementById('christmas-hidden-stage');
+    const christmasAudioStage = document.getElementById('christmas-audio-stage');
 
     function buildIframe(src) {
       const iframe = document.createElement('iframe');
@@ -287,7 +338,7 @@
       if (christmasTriggered) return;
       waitingBtn.style.display = 'none';
       waitingHiddenStage.innerHTML = '';
-      waitingHiddenStage.appendChild(buildIframe(WAITING_EMBED_SRC));
+      waitingHiddenStage.appendChild(buildIframe(WAITING_AUDIO_SRC));
     }
 
     function triggerChristmas() {
@@ -295,13 +346,22 @@
       christmasTriggered = true;
       clearInterval(timer);
 
+      // Detener música previa y fondo de espera
+      waitingHiddenStage.innerHTML = '';
+      countdownBgWrapper.style.display = 'none';
+      countdownBgWrapper.innerHTML = '';
+
+      // Mostrar animación de fondo navideña sin audio
+      christmasBgWrapper.innerHTML = '';
+      christmasBgWrapper.appendChild(buildIframe(CHRISTMAS_BG_SRC));
+      christmasBgWrapper.style.display = 'block';
+
+      // Mostrar mensaje animado y reproducir canción navideña
       countdownSection.style.display = 'none';
       christmasSection.style.display = 'block';
 
-      // Detener música previa y reproducir automáticamente la canción navideña
-      waitingHiddenStage.innerHTML = '';
-      christmasHiddenStage.innerHTML = '';
-      christmasHiddenStage.appendChild(buildIframe(CHRISTMAS_EMBED_SRC));
+      christmasAudioStage.innerHTML = '';
+      christmasAudioStage.appendChild(buildIframe(CHRISTMAS_AUDIO_SRC));
 
       startConfetti();
     }
