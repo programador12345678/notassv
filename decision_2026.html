@@ -21,32 +21,47 @@
       color: #f8fafc;
       padding: 20px;
       text-align: center;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+      display: none;
     }
 
     .card {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-      border-radius: 20px;
+      position: relative;
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+      border-radius: 22px;
       padding: 45px 35px;
-      max-width: 650px;
+      max-width: 680px;
       width: 100%;
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
     }
 
     .subtitle {
       text-transform: uppercase;
       letter-spacing: 3px;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       color: #38bdf8;
       margin-bottom: 12px;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     h1 {
-      font-size: 2.3rem;
+      font-size: 2.35rem;
       margin-bottom: 30px;
-      font-weight: 700;
+      font-weight: 800;
       color: #ffffff;
     }
 
@@ -60,7 +75,7 @@
 
     .time-box {
       background: #1e293b;
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      border: 1px solid rgba(148, 163, 184, 0.22);
       border-radius: 14px;
       padding: 18px 22px;
       min-width: 105px;
@@ -84,24 +99,34 @@
     }
 
     .target-note {
-      margin-top: 15px;
-      font-size: 0.9rem;
-      color: #64748b;
+      margin-top: 12px;
+      font-size: 0.92rem;
+      color: #94a3b8;
     }
 
-    .test-btn {
+    .controls {
       margin-top: 22px;
-      padding: 10px 18px;
-      border-radius: 8px;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      background: #334155;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 11px 20px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: #1e293b;
       color: #f8fafc;
       cursor: pointer;
-      font-size: 0.85rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: transform 0.15s ease, background 0.2s ease;
     }
 
-    .test-btn:hover {
-      background: #475569;
+    .btn:hover {
+      background: #334155;
+      transform: translateY(-1px);
     }
 
     .reveal {
@@ -110,23 +135,32 @@
     }
 
     .career {
-      font-size: 2rem;
+      font-size: 2.05rem;
       font-weight: 800;
       color: #38bdf8;
-      margin: 15px 0 10px;
+      margin: 16px 0 12px;
       line-height: 1.25;
     }
 
     .university {
-      font-size: 1.4rem;
+      font-size: 1.35rem;
       font-weight: 600;
       color: #e2e8f0;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.4);
       display: inline-block;
       padding: 10px 24px;
       border-radius: 999px;
-      margin-top: 10px;
+      margin-top: 8px;
+    }
+
+    .players-hidden {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      left: -9999px;
     }
 
     @keyframes fadeInScale {
@@ -142,6 +176,8 @@
   </style>
 </head>
 <body>
+  <canvas id="confetti-canvas"></canvas>
+
   <div class="card">
     <p class="subtitle">Cuenta Regresiva</p>
     <h1>Mi decisión final es...</h1>
@@ -157,4 +193,239 @@
           <small>Minutos</small>
         </div>
         <div class="time-box">
-          <span id="
+          <span id="seconds">00</span>
+          <small>Segundos</small>
+        </div>
+      </div>
+      <p class="target-note">Se revelará hoy a las 3:50 PM</p>
+
+      <div class="controls">
+        <button type="button" class="btn" id="toggle-waiting-audio" onclick="toggleWaitingMusic()">
+          Reproducir música de espera
+        </button>
+      </div>
+    </div>
+
+    <div id="reveal-section" class="reveal">
+      <div class="career">Ingeniería en Ciencias de la Computación</div>
+      <div class="university">Universidad Don Bosco (UDB)</div>
+
+      <div class="controls" style="margin-top: 28px;">
+        <button type="button" class="btn" onclick="replayConfetti()">Lanzar más confeti</button>
+        <button type="button" class="btn" id="toggle-celebration-audio" onclick="toggleCelebrationMusic()">
+          Pausar / Reproducir canción
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reproductores ocultos de YouTube -->
+  <div class="players-hidden">
+    <div id="waiting-player"></div>
+    <div id="celebration-player"></div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 15:50:00 (3:50 PM)
+    const targetDate = new Date(2026, 10, 30, 15, 50, 0).getTime();
+
+    const WAITING_VIDEO_ID = '_6-_y6DTahc';
+    const CELEBRATION_VIDEO_ID = 'm2M97b9txtQ';
+
+    let waitingPlayer = null;
+    let celebrationPlayer = null;
+    let ytReady = false;
+    let isRevealed = false;
+    let waitingPlaying = false;
+    let celebrationPlaying = false;
+
+    const hoursEl = document.getElementById('hours');
+    const minutesEl = document.getElementById('minutes');
+    const secondsEl = document.getElementById('seconds');
+    const countdownSection = document.getElementById('countdown-section');
+    const revealSection = document.getElementById('reveal-section');
+    const waitingBtn = document.getElementById('toggle-waiting-audio');
+    const celebrationBtn = document.getElementById('toggle-celebration-audio');
+
+    function onYouTubeIframeAPIReady() {
+      ytReady = true;
+
+      waitingPlayer = new YT.Player('waiting-player', {
+        height: '1',
+        width: '1',
+        videoId: WAITING_VIDEO_ID,
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          loop: 1,
+          playlist: WAITING_VIDEO_ID
+        }
+      });
+
+      celebrationPlayer = new YT.Player('celebration-player', {
+        height: '1',
+        width: '1',
+        videoId: CELEBRATION_VIDEO_ID,
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          loop: 1,
+          playlist: CELEBRATION_VIDEO_ID
+        },
+        events: {
+          onReady: () => {
+            if (isRevealed) {
+              playCelebrationMusic();
+            }
+          }
+        }
+      });
+    }
+
+    function toggleWaitingMusic() {
+      if (!ytReady || !waitingPlayer || typeof waitingPlayer.playVideo !== 'function') return;
+      if (!waitingPlaying) {
+        waitingPlayer.playVideo();
+        waitingPlaying = true;
+        waitingBtn.textContent = 'Pausar música de espera';
+      } else {
+        waitingPlayer.pauseVideo();
+        waitingPlaying = false;
+        waitingBtn.textContent = 'Reproducir música de espera';
+      }
+    }
+
+    function playCelebrationMusic() {
+      if (waitingPlayer && typeof waitingPlayer.stopVideo === 'function') {
+        waitingPlayer.stopVideo();
+        waitingPlaying = false;
+      }
+      if (ytReady && celebrationPlayer && typeof celebrationPlayer.playVideo === 'function') {
+        celebrationPlayer.playVideo();
+        celebrationPlaying = true;
+        celebrationBtn.textContent = 'Pausar canción';
+      }
+    }
+
+    function toggleCelebrationMusic() {
+      if (!ytReady || !celebrationPlayer || typeof celebrationPlayer.playVideo !== 'function') return;
+      if (!celebrationPlaying) {
+        celebrationPlayer.playVideo();
+        celebrationPlaying = true;
+        celebrationBtn.textContent = 'Pausar canción';
+      } else {
+        celebrationPlayer.pauseVideo();
+        celebrationPlaying = false;
+        celebrationBtn.textContent = 'Reproducir canción';
+      }
+    }
+
+    function revealDecision() {
+      if (isRevealed) return;
+      isRevealed = true;
+      clearInterval(timer);
+      countdownSection.style.display = 'none';
+      revealSection.style.display = 'block';
+      startConfetti(5000);
+      playCelebrationMusic();
+    }
+
+    function updateCountdown() {
+      const now = new Date().getTime();
+      const distance = targetDate - now;
+
+      if (distance <= 0) {
+        revealDecision();
+        return;
+      }
+
+      const hours = Math.floor(distance / (1000 * 60 * 60));
+      const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+      hoursEl.textContent = String(hours).padStart(2, '0');
+      minutesEl.textContent = String(minutes).padStart(2, '0');
+      secondsEl.textContent = String(seconds).padStart(2, '0');
+    }
+
+    // Confeti animado en Canvas
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiAnimationId = null;
+    let confettiStopTimeout = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const colors = ['#38bdf8', '#22c55e', '#facc15', '#f472b6', '#a855f7', '#fb923c'];
+
+    function createConfettiPieces(count = 160) {
+      const pieces = [];
+      for (let i = 0; i < count; i++) {
+        pieces.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * -canvas.height,
+          w: Math.random() * 10 + 6,
+          h: Math.random() * 6 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          speedY: Math.random() * 3.5 + 2,
+          speedX: (Math.random() - 0.5) * 3,
+          rotation: Math.random() * 360,
+          rotationSpeed: (Math.random() - 0.5) * 10
+        });
+      }
+      return pieces;
+    }
+
+    function drawConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces.forEach((p) => {
+        p.y += p.speedY;
+        p.x += p.speedX;
+        p.rotation += p.rotationSpeed;
+
+        if (p.y > canvas.height + 20) {
+          p.y = -20;
+          p.x = Math.random() * canvas.width;
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+
+      confettiAnimationId = requestAnimationFrame(drawConfetti);
+    }
+
+    function startConfetti(durationMs = 5000) {
+      canvas.style.display = 'block';
+      confettiPieces = createConfettiPieces(170);
+      cancelAnimationFrame(confettiAnimationId);
+      clearTimeout(confettiStopTimeout);
+      drawConfetti();
+
+      confettiStopTimeout = setTimeout(() => {
+        cancelAnimationFrame(confettiAnimationId);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        canvas.style.display = 'none';
+      }, durationMs);
+    }
+
+    function replayConfetti() {
+      startConfetti(4000);
+    }
+
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+  </script>
+</body>
+</html>
