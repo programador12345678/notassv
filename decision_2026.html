@@ -206,7 +206,7 @@
           <small>Segundos</small>
         </div>
       </div>
-      <p class="target-note">Se revelará hoy a las 3:58 PM</p>
+      <p class="target-note">Se revelará hoy a las 4:03 PM</p>
 
       <div class="controls">
         <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
@@ -234,11 +234,11 @@
 
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 15:58:00 (3:58 PM)
-    const targetDate = new Date(2026, 10, 30, 15, 58, 0).getTime();
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:03:00 (4:03 PM)
+    const targetDate = new Date(2026, 10, 30, 16, 3, 0).getTime();
 
     const WAITING_VIDEO_ID = '_6-_y6DTahc';
-    const CELEBRATION_VIDEO_ID = 'm2M97b9txtQ';
+    const CELEBRATION_VIDEO_ID = 'ONka4Ti_UWU';
 
     let waitingPlayer = null;
     let celebrationPlayer = null;
@@ -246,6 +246,7 @@
     let isRevealed = false;
     let waitingRequested = false;
     let celebrationRequested = false;
+    let confettiDurationMonitor = null;
 
     const hoursEl = document.getElementById('hours');
     const minutesEl = document.getElementById('minutes');
@@ -281,153 +282,3 @@
 
       celebrationPlayer = new YT.Player('celebration-player', {
         height: '1',
-        width: '1',
-        videoId: CELEBRATION_VIDEO_ID,
-        playerVars: {
-          autoplay: 0,
-          controls: 0,
-          loop: 1,
-          playlist: CELEBRATION_VIDEO_ID
-        },
-        events: {
-          onReady: () => {
-            if (isRevealed && celebrationRequested && typeof celebrationPlayer.playVideo === 'function') {
-              celebrationPlayer.unMute();
-              celebrationPlayer.setVolume(100);
-              celebrationPlayer.playVideo();
-            }
-          }
-        }
-      });
-    }
-
-    function startWaitingMusic() {
-      waitingRequested = true;
-      waitingBtn.style.display = 'none';
-      if (ytReady && waitingPlayer && typeof waitingPlayer.playVideo === 'function') {
-        waitingPlayer.unMute();
-        waitingPlayer.setVolume(100);
-        waitingPlayer.playVideo();
-      }
-    }
-
-    function startCelebrationMusic() {
-      celebrationRequested = true;
-      celebrationBtn.style.display = 'none';
-      if (waitingPlayer && typeof waitingPlayer.stopVideo === 'function') {
-        waitingPlayer.stopVideo();
-      }
-      if (ytReady && celebrationPlayer && typeof celebrationPlayer.playVideo === 'function') {
-        celebrationPlayer.unMute();
-        celebrationPlayer.setVolume(100);
-        celebrationPlayer.playVideo();
-      }
-    }
-
-    function revealDecision() {
-      if (isRevealed) return;
-      isRevealed = true;
-      clearInterval(timer);
-      countdownSection.style.display = 'none';
-      revealSection.style.display = 'block';
-      if (waitingPlayer && typeof waitingPlayer.stopVideo === 'function') {
-        waitingPlayer.stopVideo();
-      }
-      // Confeti abundante por 5 minutos (300,000 ms)
-      startConfetti(300000);
-    }
-
-    function updateCountdown() {
-      const now = new Date().getTime();
-      const distance = targetDate - now;
-
-      if (distance <= 0) {
-        revealDecision();
-        return;
-      }
-
-      const hours = Math.floor(distance / (1000 * 60 * 60));
-      const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-
-      hoursEl.textContent = String(hours).padStart(2, '0');
-      minutesEl.textContent = String(minutes).padStart(2, '0');
-      secondsEl.textContent = String(seconds).padStart(2, '0');
-    }
-
-    // Confeti abundante en Canvas durante 5 minutos
-    const canvas = document.getElementById('confetti-canvas');
-    const ctx = canvas.getContext('2d');
-    let confettiPieces = [];
-    let confettiAnimationId = null;
-    let confettiStopTimeout = null;
-
-    function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
-
-    const colors = ['#38bdf8', '#22c55e', '#facc15', '#f472b6', '#a855f7', '#fb923c', '#ef4444'];
-
-    function createConfettiPieces(count = 420) {
-      const pieces = [];
-      for (let i = 0; i < count; i++) {
-        pieces.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * -canvas.height,
-          w: Math.random() * 11 + 6,
-          h: Math.random() * 7 + 4,
-          color: colors[Math.floor(Math.random() * colors.length)],
-          speedY: Math.random() * 3.8 + 2.2,
-          speedX: (Math.random() - 0.5) * 3.5,
-          rotation: Math.random() * 360,
-          rotationSpeed: (Math.random() - 0.5) * 11
-        });
-      }
-      return pieces;
-    }
-
-    function drawConfetti() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      confettiPieces.forEach((p) => {
-        p.y += p.speedY;
-        p.x += p.speedX;
-        p.rotation += p.rotationSpeed;
-
-        if (p.y > canvas.height + 20) {
-          p.y = -20;
-          p.x = Math.random() * canvas.width;
-        }
-
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate((p.rotation * Math.PI) / 180);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        ctx.restore();
-      });
-
-      confettiAnimationId = requestAnimationFrame(drawConfetti);
-    }
-
-    function startConfetti(durationMs = 300000) {
-      canvas.style.display = 'block';
-      confettiPieces = createConfettiPieces(420);
-      cancelAnimationFrame(confettiAnimationId);
-      clearTimeout(confettiStopTimeout);
-      drawConfetti();
-
-      confettiStopTimeout = setTimeout(() => {
-        cancelAnimationFrame(confettiAnimationId);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        canvas.style.display = 'none';
-      }, durationMs);
-    }
-
-    updateCountdown();
-    const timer = setInterval(updateCountdown, 1000);
-  </script>
-</body>
-</html>
