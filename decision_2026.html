@@ -211,7 +211,7 @@
           <small>Segundos</small>
         </div>
       </div>
-      <p class="target-note">Se revelará hoy a las 4:26 PM</p>
+      <p class="target-note">Se revelará hoy a las 4:28 PM</p>
 
       <div class="controls">
         <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
@@ -235,8 +235,8 @@
   <div id="celebration-hidden-stage" class="hidden-player"></div>
 
   <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:26:00 (4:26 PM)
-    const targetDate = new Date(2026, 10, 30, 16, 26, 0).getTime();
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:28:00 (4:28 PM)
+    const targetDate = new Date(2026, 10, 30, 16, 28, 0).getTime();
 
     const WAITING_EMBED_SRC = 'https://www.youtube.com/embed/_6-_y6DTahc?si=DQtcgVpVzajvLu2I&autoplay=1&enablejsapi=1&loop=1&playlist=_6-_y6DTahc';
     const CELEBRATION_EMBED_SRC = 'https://www.youtube.com/embed/ONka4Ti_UWU?si=IaH0Ajv8belPOsf6&controls=0&autoplay=1&enablejsapi=1';
@@ -253,15 +253,4 @@
     const revealSection = document.getElementById('reveal-section');
     const waitingBtn = document.getElementById('play-waiting-btn');
     const waitingHiddenStage = document.getElementById('waiting-hidden-stage');
-    const celebrationHiddenStage = document.getElementById('celebration-hidden-stage');
-    const afterSongMessage = document.getElementById('after-song-message');
-
-    function buildIframe(src) {
-      const iframe = document.createElement('iframe');
-      iframe.width = '560';
-      iframe.height = '315';
-      iframe.src = src;
-      iframe.title = 'YouTube video player';
-      iframe.frameBorder = '0';
-      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-      iframe.referrerPolicy = 'strict-origin-when
+    const celebrationHiddenStage = document.getElementById('celebration-
