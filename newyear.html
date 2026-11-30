@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cuenta Regresiva - Año Nuevo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #090d16;
+      color: #f8fafc;
+      padding: 20px;
+      text-align: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .video-bg-wrapper {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .video-bg-wrapper iframe {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100vw;
+      height: 56.25vw;
+      min-height: 100vh;
+      min-width: 177.77vh;
+      transform: translate(-50%, -50%);
+      border: 0;
+      pointer-events: none;
+    }
+
+    #final-bg-wrapper {
+      display: none;
+    }
+
+    .card {
+      position: relative;
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+      border-radius: 22px;
+      padding: 45px 35px;
+      max-width: 700px;
+      width: 100%;
+      backdrop-filter: blur(10px);
+    }
+
+    .subtitle {
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      font-size: 0.92rem;
+      color: #38bdf8;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+
+    h1 {
+      font-size: 2.35rem;
+      margin-bottom: 30px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .countdown {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .time-box {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 18px 20px;
+      min-width: 105px;
+    }
+
+    .time-box span {
+      display: block;
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: #38bdf8;
+      line-height: 1.1;
+    }
+
+    .time-box small {
+      display: block;
+      margin-top: 6px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #cbd5e1;
+    }
+
+    .hidden-player {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      left: -9999px;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <!-- Fondo de video en cuenta regresiva (sin audio, en bucle) -->
+  <div id="countdown-bg-wrapper" class="video-bg-wrapper">
+    <iframe
+      src="https://www.youtube.com/embed/aoqjmTwl10E?si=WRtMWiIrbCQ6rHXc&autoplay=1&mute=1&loop=1&playlist=aoqjmTwl10E&controls=0&playsinline=1"
+      title="Fondo cuenta regresiva"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      referrerpolicy="strict-origin-when-cross-origin"
+      allowfullscreen>
+    </iframe>
+  </div>
+
+  <!-- Fondo de video al terminar la cuenta regresiva (sin audio, en bucle) -->
+  <div id="final-bg-wrapper" class="video-bg-wrapper"></div>
+
+  <div id="countdown-card" class="card">
+    <p class="subtitle">Cuenta Regresiva</p>
+    <h1>Falta poco...</h1>
+
+    <div class="countdown">
+      <div class="time-box">
+        <span id="hours">00</span>
+        <small>Horas</small>
+      </div>
+      <div class="time-box">
+        <span id="minutes">00</span>
+        <small>Minutos</small>
+      </div>
+      <div class="time-box">
+        <span id="seconds">00</span>
+        <small>Segundos</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reproductores de audio ocultos -->
+  <div id="audio-stage-main" class="hidden-player"></div>
+  <div id="audio-stage-fallback" class="hidden-player"></div>
+
+  <script>
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 17:35:00 (5:35 PM)
+    const targetDate = new Date(2026, 10, 30, 17, 35, 0).getTime();
+
+    const EARLY_SONG_SRC = 'https://www.youtube.com/embed/5-EuMi9-nSw?si=LuLNoNecakr0Uvy1&autoplay=1&enablejsapi=1&loop=1&playlist=5-EuMi9-nSw';
+    const FIVE_MIN_SONG_SRC = 'https://www.youtube.com/embed/YJvOC9CgwFM?si=3e202_TaRTeVwvyu&autoplay=1&enablejsapi=1';
+    const EXTRA_BG_SONG_SRC = 'https://www.youtube.com/embed/6ePmBxGdJaI?si=-FBUPooxj88fE_mT&autoplay=1&enablejsapi=1&loop=1&playlist=6ePmBxGdJaI';
+    const FINAL_BG_VIDEO_SRC = 'https://www.youtube.com/embed/QY4PbFpdHNI?si=78SE2_9bXMx7tLEt&autoplay=1&mute=1&loop=1&playlist=QY4PbFpdHNI&controls=0&playsinline=1';
+    const FINAL_SONG_SRC = 'https://www.youtube.com/embed/r-8g3OfNMdg?si=_igewOJOpljTdPXe&autoplay=1&enablejsapi=1&loop=1&playlist=r-8g3OfNMdg';
+
+    const hoursEl = document.getElementById('hours');
+    const minutesEl = document.getElementById('minutes');
+    const secondsEl = document.getElementById('seconds');
+    const countdownCard = document.getElementById('countdown-card');
+    const countdownBgWrapper = document.getElementById('countdown-bg-wrapper');
+    const finalBgWrapper = document.getElementById('final-bg-wrapper');
+    const audioStageMain = document.getElementById('audio-stage-main');
+    const audioStageFallback = document.getElementById('audio-stage-fallback');
+
+    let currentAudioMode = 'none'; // 'early' | 'fiveMin' | 'extraBg' | 'final'
+    let finishedTriggered = false;
+    let lastSpokenSecond = null;
+    let fiveMinFallbackTimer = null;
+
+    function buildIframe(src, attachEvents = false) {
+      const iframe = document.createElement('iframe');
+      iframe.width = '560';
+      iframe.height = '315';
+      iframe.src = src;
+      iframe.title = 'YouTube video player';
+      iframe.frameBorder = '0';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      iframe.allowFullscreen = true;
+
+      if (attachEvents) {
+        iframe.addEventListener('load', () => {
+          try {
+            iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
+            iframe.contentWindow.postMessage(JSON.stringify({
+              event: 'command',
+              func: 'addEventListener',
+              args: ['onStateChange']
+            }), '*');
+          } catch (_) {}
+        });
+      }
+
+      return iframe;
+    }
+
+    function setMainAudio(src, attachEvents = false) {
+      audioStageMain.innerHTML = '';
+      audioStageMain.appendChild(buildIframe(src, attachEvents));
+    }
+
+    function switchToExtraBgSongIfNeeded() {
+      if (finishedTriggered || currentAudioMode === 'extraBg') return;
+      currentAudioMode = 'extraBg';
+      clearTimeout(fiveMinFallbackTimer);
+      audioStageFallback.innerHTML = '';
+      audioStageFallback.appendChild(buildIframe(EXTRA_BG_SONG_SRC, false));
+    }
+
+    window.addEventListener('message', (event) => {
+      if (!event.data || finishedTriggered) return;
+      let data = event.data;
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch (_) {
+          return;
+        }
+      }
+      if (typeof data !== 'object') return;
+
+      if (currentAudioMode === 'fiveMin') {
+        if (data.info && typeof data.info.duration === 'number' && data.info.duration > 0) {
+          const remainingSongSec = Math.max(0, data.info.duration - (data.info.currentTime || 0));
+          const remainingCountdownSec = Math.max(0, (targetDate - Date.now()) / 1000);
+          if (remainingSongSec < remainingCountdownSec) {
+            clearTimeout(fiveMinFallbackTimer);
+            fiveMinFallbackTimer = setTimeout(switchToExtraBgSongIfNeeded, remainingSongSec * 1000 + 400);
+          }
+        }
+        if ((data.event === 'onStateChange' && data.info === 0) ||
+            (data.event === 'infoDelivery' && data.info && data.info.playerState === 0)) {
+          switchToExtraBgSongIfNeeded();
+        }
+      }
+    });
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'es-ES';
+        utterance.rate = 1;
+        window.speechSynthesis.speak(utterance);
+      } catch (_) {}
+    }
+
+    function enterFiveMinutePhase(secondsLeft) {
+      if (currentAudioMode === 'fiveMin' || currentAudioMode === 'extraBg' || finishedTriggered) return;
+      currentAudioMode = 'fiveMin';
+      setMainAudio(FIVE_MIN_SONG_SRC, true);
+      // Respaldo por si el video dura menos que el tiempo restante
+      clearTimeout(fiveMinFallbackTimer);
+      fiveMinFallbackTimer = setTimeout(switchToExtraBgSongIfNeeded, Math.max(1000, secondsLeft * 1000));
+    }
+
+    function triggerCountdownEnd() {
+      if (finishedTriggered) return;
+      finishedTriggered = true;
+      clearInterval(timer);
+      clearTimeout(fiveMinFallbackTimer);
+
+      speakText('Feliz año nuevo');
+
+      // Quitar interfaz de cuenta regresiva y fondo previo
+      countdownCard.style.display = 'none';
+      countdownBgWrapper.style.display = 'none';
+      countdownBgWrapper.innerHTML = '';
+
+      // Detener audios anteriores
+      audioStageMain.innerHTML = '';
+      audioStageFallback.innerHTML = '';
+      currentAudioMode = 'final';
+
+      // Mostrar video animado final sin audio en bucle
+      finalBgWrapper.innerHTML = '';
+      finalBgWrapper.appendChild(buildIframe(FINAL_BG_VIDEO_SRC, false));
+      finalBgWrapper.style.display = 'block';
+
+      // Reproducir canción final en bucle
+      audioStageMain.appendChild(buildIframe(FINAL_SONG_SRC, false));
+    }
+
+    function updateCountdown() {
+      const now = Date.now();
+      const distance = targetDate - now;
+      const totalSecondsLeft = Math.ceil(distance / 1000);
+
+      if (distance <= 0 || totalSecondsLeft <= 0) {
+        hoursEl.textContent = '00';
+        minutesEl.textContent = '00';
+        secondsEl.textContent = '00';
+        triggerCountdownEnd();
+        return;
+      }
+
+      if (totalSecondsLeft <= 300 && currentAudioMode === 'early') {
+        enterFiveMinutePhase(totalSecondsLeft);
+      }
+
+      if (totalSecondsLeft <= 10 && totalSecondsLeft >= 1 && lastSpokenSecond !== totalSecondsLeft) {
+        lastSpokenSecond = totalSecondsLeft;
+        speakText(String(totalSecondsLeft));
+      }
+
+      const hours = Math.floor(distance / (1000 * 60 * 60));
+      const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+      hoursEl.textContent = String(hours).padStart(2, '0');
+      minutesEl.textContent = String(minutes).padStart(2, '0');
+      secondsEl.textContent = String(seconds).padStart(2, '0');
+    }
+
+    // Iniciar música inicial al cargar el sitio web
+    currentAudioMode = 'early';
+    setMainAudio(EARLY_SONG_SRC, false);
+
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 250);
+  </script>
+</body>
+</html>
