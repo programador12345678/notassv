@@ -39,7 +39,7 @@
     .card {
       position: relative;
       z-index: 10;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.9);
       border: 1px solid rgba(56, 189, 248, 0.28);
       box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
       border-radius: 22px;
@@ -112,7 +112,7 @@
       flex-wrap: wrap;
     }
 
-    .btn {
+    .btn, .link-btn {
       padding: 11px 20px;
       border-radius: 10px;
       border: 1px solid rgba(56, 189, 248, 0.35);
@@ -121,12 +121,21 @@
       cursor: pointer;
       font-size: 0.9rem;
       font-weight: 600;
+      text-decoration: none;
+      display: inline-block;
       transition: transform 0.15s ease, background 0.2s ease;
     }
 
-    .btn:hover {
+    .btn:hover, .link-btn:hover {
       background: #334155;
       transform: translateY(-1px);
+    }
+
+    .status-msg {
+      margin-top: 14px;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      min-height: 20px;
     }
 
     .reveal {
@@ -213,13 +222,16 @@
       <div class="controls" style="margin-top: 28px;">
         <button type="button" class="btn" onclick="replayConfetti()">Lanzar más confeti</button>
         <button type="button" class="btn" id="toggle-celebration-audio" onclick="toggleCelebrationMusic()">
-          Pausar / Reproducir canción
+          Reproducir / Pausar canción
         </button>
+        <a class="link-btn" href="https://youtu.be/m2M97b9txtQ?si=43BOYdkCZ7jfAqC_" target="_blank" rel="noopener noreferrer">
+          Abrir canción en YouTube
+        </a>
       </div>
+      <p class="status-msg" id="audio-status"></p>
     </div>
   </div>
 
-  <!-- Reproductores ocultos de YouTube -->
   <div class="players-hidden">
     <div id="waiting-player"></div>
     <div id="celebration-player"></div>
@@ -227,7 +239,6 @@
 
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 15:50:00 (3:50 PM)
     const targetDate = new Date(2026, 10, 30, 15, 50, 0).getTime();
 
     const WAITING_VIDEO_ID = '_6-_y6DTahc';
@@ -247,6 +258,7 @@
     const revealSection = document.getElementById('reveal-section');
     const waitingBtn = document.getElementById('toggle-waiting-audio');
     const celebrationBtn = document.getElementById('toggle-celebration-audio');
+    const audioStatus = document.getElementById('audio-status');
 
     function onYouTubeIframeAPIReady() {
       ytReady = true;
@@ -276,8 +288,14 @@
         events: {
           onReady: () => {
             if (isRevealed) {
-              playCelebrationMusic();
+              tryPlayCelebration();
             }
+          },
+          onError: (event) => {
+            audioStatus.textContent =
+              'YouTube bloqueó la reproducción insertada de esta canción (código ' +
+              event.data +
+              '). Usa el botón "Abrir canción en YouTube".';
           }
         }
       });
@@ -296,28 +314,47 @@
       }
     }
 
-    function playCelebrationMusic() {
+    function tryPlayCelebration() {
       if (waitingPlayer && typeof waitingPlayer.stopVideo === 'function') {
         waitingPlayer.stopVideo();
         waitingPlaying = false;
       }
+
       if (ytReady && celebrationPlayer && typeof celebrationPlayer.playVideo === 'function') {
-        celebrationPlayer.playVideo();
-        celebrationPlaying = true;
-        celebrationBtn.textContent = 'Pausar canción';
+        try {
+          celebrationPlayer.unMute();
+          celebrationPlayer.setVolume(100);
+          celebrationPlayer.playVideo();
+          celebrationPlaying = true;
+          audioStatus.textContent = 'Si no escuchas el audio automáticamente, pulsa "Reproducir / Pausar canción".';
+        } catch (e) {
+          audioStatus.textContent = 'Pulsa "Reproducir / Pausar canción" para iniciar el audio.';
+        }
+      } else {
+        audioStatus.textContent = 'Cargando reproductor... Si no inicia, pulsa "Reproducir / Pausar canción".';
       }
     }
 
     function toggleCelebrationMusic() {
-      if (!ytReady || !celebrationPlayer || typeof celebrationPlayer.playVideo !== 'function') return;
-      if (!celebrationPlaying) {
+      if (!ytReady || !celebrationPlayer || typeof celebrationPlayer.playVideo !== 'function') {
+        audioStatus.textContent = 'El reproductor de YouTube aún no está listo o está bloqueado en archivo local.';
+        return;
+      }
+
+      const state = typeof celebrationPlayer.getPlayerState === 'function'
+        ? celebrationPlayer.getPlayerState()
+        : -1;
+
+      if (state !== YT.PlayerState.PLAYING) {
+        celebrationPlayer.unMute();
+        celebrationPlayer.setVolume(100);
         celebrationPlayer.playVideo();
         celebrationPlaying = true;
-        celebrationBtn.textContent = 'Pausar canción';
+        audioStatus.textContent = 'Reproduciendo canción de celebración.';
       } else {
         celebrationPlayer.pauseVideo();
         celebrationPlaying = false;
-        celebrationBtn.textContent = 'Reproducir canción';
+        audioStatus.textContent = 'Canción en pausa.';
       }
     }
 
@@ -327,8 +364,8 @@
       clearInterval(timer);
       countdownSection.style.display = 'none';
       revealSection.style.display = 'block';
-      startConfetti(5000);
-      playCelebrationMusic();
+      startConfetti(5500);
+      tryPlayCelebration();
     }
 
     function updateCountdown() {
@@ -349,7 +386,6 @@
       secondsEl.textContent = String(seconds).padStart(2, '0');
     }
 
-    // Confeti animado en Canvas
     const canvas = document.getElementById('confetti-canvas');
     const ctx = canvas.getContext('2d');
     let confettiPieces = [];
@@ -365,7 +401,7 @@
 
     const colors = ['#38bdf8', '#22c55e', '#facc15', '#f472b6', '#a855f7', '#fb923c'];
 
-    function createConfettiPieces(count = 160) {
+    function createConfettiPieces(count = 170) {
       const pieces = [];
       for (let i = 0; i < count; i++) {
         pieces.push({
@@ -406,7 +442,7 @@
       confettiAnimationId = requestAnimationFrame(drawConfetti);
     }
 
-    function startConfetti(durationMs = 5000) {
+    function startConfetti(durationMs = 5500) {
       canvas.style.display = 'block';
       confettiPieces = createConfettiPieces(170);
       cancelAnimationFrame(confettiAnimationId);
