@@ -113,12 +113,13 @@
 
     .hidden-player {
       position: fixed;
-      width: 16px;
-      height: 16px;
-      opacity: 0.001;
+      width: 240px;
+      height: 135px;
+      opacity: 0.01;
       pointer-events: none;
-      bottom: 0;
-      right: 0;
+      bottom: 8px;
+      right: 8px;
+      z-index: 1;
       overflow: hidden;
     }
   </style>
@@ -163,8 +164,8 @@
   <div id="audio-stage-fallback" class="hidden-player"></div>
 
   <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 17:48:00 (5:48 PM)
-    const targetDate = new Date(2026, 10, 30, 17, 48, 0).getTime();
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 17:53:00 (5:53 PM)
+    const targetDate = new Date(2026, 10, 30, 17, 53, 0).getTime();
 
     const EARLY_SONG_SRC = 'https://www.youtube.com/embed/5-EuMi9-nSw?si=LuLNoNecakr0Uvy1&autoplay=1&enablejsapi=1&loop=1&playlist=5-EuMi9-nSw&playsinline=1';
     const FIVE_MIN_SONG_SRC = 'https://www.youtube.com/embed/YJvOC9CgwFM?si=3e202_TaRTeVwvyu&autoplay=1&enablejsapi=1&playsinline=1';
