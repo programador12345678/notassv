@@ -22,18 +22,7 @@
       user-select: none;
     }
 
-    /* Reproductores de audio detrás del fondo (tamaño válido para que YouTube no los bloquee) */
-    .audio-players-layer {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 320px;
-      height: 200px;
-      z-index: 0;
-      pointer-events: none;
-    }
-
-    /* Contenedores de video a pantalla completa */
+    /* Contenedores de video a pantalla completa (efecto cover) */
     .video-bg-wrapper {
       position: fixed;
       top: 0;
@@ -43,7 +32,6 @@
       overflow: hidden;
       z-index: 1;
       pointer-events: none;
-      background-color: #000;
       transition: opacity 1s ease;
     }
 
@@ -52,9 +40,9 @@
       top: 50%;
       left: 50%;
       width: 100vw;
-      height: 56.25vw;
+      height: 56.25vw; /* Proporción 16:9 */
       min-height: 100vh;
-      min-width: 177.77vh;
+      min-width: 177.77vh; /* Proporción 16:9 */
       transform: translate(-50%, -50%);
       border: none;
     }
@@ -62,6 +50,16 @@
     #celebration-video-wrapper {
       opacity: 0;
       z-index: 2;
+    }
+
+    /* Reproductores ocultos para los audios */
+    .hidden-audio {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: -10;
     }
 
     /* Capa sutil oscura para mejorar la lectura del contador */
@@ -85,7 +83,7 @@
       justify-content: center;
       text-align: center;
       padding: 20px;
-      transition: opacity 0.8s ease;
+      transition: opacity 0.8s ease, transform 0.8s ease;
     }
 
     h1.title {
@@ -134,40 +132,10 @@
       color: #f3d27a;
     }
 
-    /* Botón discreto solo si el navegador bloquea el autoplay con sonido */
-    #sound-btn {
-      position: fixed;
-      bottom: 22px;
-      right: 22px;
-      z-index: 10;
-      background: rgba(15, 20, 35, 0.8);
-      color: #f3d27a;
-      border: 1px solid rgba(243, 210, 122, 0.5);
-      padding: 10px 18px;
-      border-radius: 30px;
-      font-family: 'Montserrat', sans-serif;
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-      backdrop-filter: blur(8px);
-      transition: opacity 0.4s ease, transform 0.2s ease;
-    }
-
-    #sound-btn:hover {
-      transform: scale(1.05);
-      background: rgba(25, 35, 55, 0.95);
-    }
-
-    #sound-btn.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
     /* Estado cuando llega a 0: se ocultan textos y solo queda video + música */
     body.finished #countdown-container,
     body.finished #overlay,
-    body.finished #countdown-video-wrapper,
-    body.finished #sound-btn {
+    body.finished #countdown-video-wrapper {
       opacity: 0;
       pointer-events: none;
     }
@@ -179,12 +147,6 @@
 </head>
 <body>
 
-  <!-- Reproductores de audio detrás del fondo -->
-  <div class="audio-players-layer">
-    <div id="audio-countdown"></div>
-    <div id="audio-celebration"></div>
-  </div>
-
   <!-- Video de fondo durante la cuenta regresiva (Sin audio) -->
   <div id="countdown-video-wrapper" class="video-bg-wrapper">
     <div id="bg-video-countdown"></div>
@@ -195,11 +157,14 @@
     <div id="bg-video-celebration"></div>
   </div>
 
+  <!-- Reproductores ocultos para los audios -->
+  <div class="hidden-audio">
+    <div id="audio-countdown"></div>
+    <div id="audio-celebration"></div>
+  </div>
+
   <!-- Capa visual -->
   <div id="overlay"></div>
-
-  <!-- Botón de respaldo por si el navegador bloquea el sonido automático -->
-  <button id="sound-btn">🔊 Activar sonido</button>
 
   <!-- Contador -->
   <main id="countdown-container">
@@ -230,7 +195,7 @@
     // Fecha objetivo: 25 de diciembre de 2026 a las 12:00:00 AM (00:00:00) hora local
     const TARGET_DATE = new Date(2026, 11, 25, 0, 0, 0, 0).getTime();
 
-    // IDs de los videos
+    // IDs de los videos proporcionados
     const VIDEO_BG_COUNTDOWN_ID = 'o6waUCc-dvA';     // Fondo cuenta regresiva (sin audio)
     const AUDIO_COUNTDOWN_ID = 'MUaEUJUtwtw';        // Canción durante la cuenta regresiva
     const VIDEO_BG_CELEBRATION_ID = 'ymMj1tfE4YY';   // Animación al llegar a 0 (sin audio)
@@ -244,17 +209,15 @@
     let isFinished = false;
     let celebrationSongEnded = false;
     let lastSpokenSecond = null;
-    let audioReady = false;
+    let audioUnlocked = false;
 
-    const soundBtn = document.getElementById('sound-btn');
-
+    // Cargar reproductores de YouTube cuando la API esté lista
     function onYouTubeIframeAPIReady() {
       // 1. Video de fondo cuenta regresiva (silenciado y en bucle)
       playerBgCountdown = new YT.Player('bg-video-countdown', {
         videoId: VIDEO_BG_COUNTDOWN_ID,
         playerVars: {
           autoplay: 1,
-          mute: 1,
           controls: 0,
           disablekb: 1,
           fs: 0,
@@ -278,14 +241,11 @@
         }
       });
 
-      // 2. Audio durante la cuenta regresiva (arranca muteado para garantizar autoplay y luego se desmutea)
+      // 2. Audio durante la cuenta regresiva (en bucle hasta terminar)
       playerAudioCountdown = new YT.Player('audio-countdown', {
-        width: '320',
-        height: '200',
         videoId: AUDIO_COUNTDOWN_ID,
         playerVars: {
           autoplay: 1,
-          mute: 1,
           controls: 0,
           loop: 1,
           playlist: AUDIO_COUNTDOWN_ID,
@@ -293,21 +253,13 @@
         },
         events: {
           onReady: (e) => {
-            audioReady = true;
+            e.target.setVolume(100);
             if (!isFinished) {
+              e.target.unMute();
               e.target.playVideo();
-              // Intentar activar el sonido inmediatamente
-              setTimeout(() => {
-                e.target.unMute();
-                e.target.setVolume(100);
-                e.target.playVideo();
-              }, 300);
             }
           },
           onStateChange: (e) => {
-            if (e.data === YT.PlayerState.PLAYING && !e.target.isMuted()) {
-              soundBtn.classList.add('hidden');
-            }
             if (e.data === YT.PlayerState.ENDED && !isFinished) {
               e.target.playVideo();
             }
@@ -320,7 +272,6 @@
         videoId: VIDEO_BG_CELEBRATION_ID,
         playerVars: {
           autoplay: 0,
-          mute: 1,
           controls: 0,
           disablekb: 1,
           fs: 0,
@@ -345,8 +296,6 @@
 
       // 4. Audio de celebración al llegar a 0
       playerAudioCelebration = new YT.Player('audio-celebration', {
-        width: '320',
-        height: '200',
         videoId: AUDIO_CELEBRATION_ID,
         playerVars: {
           autoplay: 0,
@@ -358,6 +307,7 @@
             e.target.setVolume(100);
           },
           onStateChange: (e) => {
+            // Cuando termina la canción de celebración, se detiene el bucle del video de animación
             if (e.data === YT.PlayerState.ENDED) {
               celebrationSongEnded = true;
               if (playerBgCelebration && playerBgCelebration.pauseVideo) {
@@ -369,8 +319,12 @@
       });
     }
 
-    // Activar sonido y voz al hacer clic en el botón o en cualquier parte de la pantalla
-    function forceEnableAudio() {
+    // Desbloqueo automático de audio ante cualquier interacción si el navegador bloqueó el autoplay con sonido
+    function unlockAudio() {
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+
+      // Inicializar síntesis de voz silenciosa para habilitar permisos de voz
       if ('speechSynthesis' in window) {
         const silentUtterance = new SpeechSynthesisUtterance('');
         silentUtterance.volume = 0;
@@ -381,19 +335,16 @@
         playerAudioCountdown.unMute();
         playerAudioCountdown.setVolume(100);
         playerAudioCountdown.playVideo();
-        soundBtn.classList.add('hidden');
       } else if (isFinished && !celebrationSongEnded && playerAudioCelebration && playerAudioCelebration.playVideo) {
         playerAudioCelebration.unMute();
         playerAudioCelebration.setVolume(100);
         playerAudioCelebration.playVideo();
-        soundBtn.classList.add('hidden');
       }
     }
 
-    soundBtn.addEventListener('click', forceEnableAudio);
-    document.addEventListener('click', forceEnableAudio);
-    document.addEventListener('touchstart', forceEnableAudio, { passive: true });
-    document.addEventListener('keydown', forceEnableAudio);
+    ['click', 'touchstart', 'keydown', 'mousemove'].forEach(evt => {
+      window.addEventListener(evt, unlockAudio, { once: true, passive: true });
+    });
 
     // Función de voz en español para los últimos 10 segundos y "¡Feliz Navidad!"
     function speakText(text) {
@@ -405,6 +356,7 @@
       utterance.pitch = 1.05;
       utterance.volume = 1;
 
+      // Bajar un poco la música mientras habla la voz para que se escuche con claridad
       if (!isFinished && playerAudioCountdown && playerAudioCountdown.setVolume) {
         playerAudioCountdown.setVolume(30);
         utterance.onend = () => {
@@ -425,8 +377,10 @@
       if (isFinished) return;
       isFinished = true;
 
+      // Ocultar contador y mostrar solo el video de celebración
       document.body.classList.add('finished');
 
+      // Detener video y audio de la cuenta regresiva
       if (playerBgCountdown && playerBgCountdown.stopVideo) {
         playerBgCountdown.stopVideo();
       }
@@ -434,21 +388,24 @@
         playerAudioCountdown.stopVideo();
       }
 
+      // Iniciar video de celebración (sin audio) en bucle
       if (playerBgCelebration && playerBgCelebration.playVideo) {
         playerBgCelebration.mute();
         playerBgCelebration.playVideo();
       }
 
+      // Iniciar canción de celebración
       if (playerAudioCelebration && playerAudioCelebration.playVideo) {
         playerAudioCelebration.unMute();
         playerAudioCelebration.setVolume(100);
         playerAudioCelebration.playVideo();
       }
 
+      // Voz diciendo "¡Feliz Navidad!"
       speakText('¡Feliz Navidad!');
     }
 
-    // Actualización del reloj
+    // Actualización del reloj cada 200ms para máxima precisión
     function updateCountdown() {
       const now = Date.now();
       const diff = TARGET_DATE - now;
@@ -473,6 +430,7 @@
       document.getElementById('minutes').textContent = String(minutes).padStart(2, '0');
       document.getElementById('seconds').textContent = String(seconds).padStart(2, '0');
 
+      // Cuando falten 10 segundos o menos, reproducir voz con la cuenta regresiva
       if (totalSeconds <= 10 && totalSeconds >= 1 && lastSpokenSecond !== totalSeconds) {
         lastSpokenSecond = totalSeconds;
         speakText(String(totalSeconds));
