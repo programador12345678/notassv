@@ -98,12 +98,6 @@
       color: #94a3b8;
     }
 
-    .target-note {
-      margin-top: 12px;
-      font-size: 0.92rem;
-      color: #94a3b8;
-    }
-
     .controls {
       margin-top: 22px;
       display: flex;
@@ -127,15 +121,6 @@
     .btn:hover {
       background: #334155;
       transform: translateY(-1px);
-    }
-
-    .btn-primary {
-      background: #0284c7;
-      border-color: #38bdf8;
-    }
-
-    .btn-primary:hover {
-      background: #0369a1;
     }
 
     .reveal {
@@ -163,7 +148,7 @@
       margin-top: 8px;
     }
 
-    .after-song-message {
+    .song-message {
       display: none;
       margin-top: 26px;
       padding: 16px 20px;
@@ -220,7 +205,6 @@
           <small>Segundos</small>
         </div>
       </div>
-      <p class="target-note">Se revelará hoy a las 6:17 PM</p>
 
       <div class="controls">
         <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
@@ -233,13 +217,7 @@
       <div class="career">Ingeniería en Ciencias de la Computación</div>
       <div class="university">Universidad Don Bosco (UDB)</div>
 
-      <div class="controls" style="margin-top: 28px;">
-        <button type="button" class="btn btn-primary" id="play-celebration-btn" onclick="startCelebrationMusic()">
-          Reproducir
-        </button>
-      </div>
-
-      <div id="after-song-message" class="after-song-message">
+      <div id="song-message" class="song-message">
         Este es el comienzo de una nueva etapa.
       </div>
     </div>
@@ -250,8 +228,8 @@
   <div id="celebration-hidden-stage" class="hidden-player"></div>
 
   <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 18:17:00 (6:17 PM)
-    const targetDate = new Date(2026, 10, 30, 18, 17, 0).getTime();
+    // Fecha objetivo: 30 de noviembre de 2026 a las 18:20:00 (6:20 PM)
+    const targetDate = new Date(2026, 10, 30, 18, 20, 0).getTime();
 
     const WAITING_EMBED_SRC = 'https://www.youtube.com/embed/_6-_y6DTahc?si=DQtcgVpVzajvLu2I&autoplay=1&enablejsapi=1&loop=1&playlist=_6-_y6DTahc';
     const CELEBRATION_EMBED_SRC = 'https://www.youtube.com/embed/ONka4Ti_UWU?si=IaH0Ajv8belPOsf6&controls=0&autoplay=1&enablejsapi=1';
@@ -267,10 +245,9 @@
     const countdownSection = document.getElementById('countdown-section');
     const revealSection = document.getElementById('reveal-section');
     const waitingBtn = document.getElementById('play-waiting-btn');
-    const celebrationBtn = document.getElementById('play-celebration-btn');
     const waitingHiddenStage = document.getElementById('waiting-hidden-stage');
     const celebrationHiddenStage = document.getElementById('celebration-hidden-stage');
-    const afterSongMessage = document.getElementById('after-song-message');
+    const songMessage = document.getElementById('song-message');
 
     function buildIframe(src) {
       const iframe = document.createElement('iframe');
@@ -290,6 +267,11 @@
             func: 'addEventListener',
             args: ['onStateChange']
           }), '*');
+          iframe.contentWindow.postMessage(JSON.stringify({
+            event: 'command',
+            func: 'playVideo',
+            args: []
+          }), '*');
         } catch (_) {}
       });
       return iframe;
@@ -300,7 +282,6 @@
       songEndedHandled = true;
       clearTimeout(songEndBackupTimer);
       stopConfetti();
-      afterSongMessage.style.display = 'block';
     }
 
     function scheduleEndFallback(durationSeconds) {
@@ -337,6 +318,7 @@
     });
 
     function startWaitingMusic() {
+      if (isRevealed) return;
       waitingBtn.style.display = 'none';
       waitingHiddenStage.innerHTML = '';
       waitingHiddenStage.appendChild(buildIframe(WAITING_EMBED_SRC));
@@ -347,16 +329,12 @@
       celebrationStarted = true;
       waitingHiddenStage.innerHTML = '';
 
+      songMessage.style.display = 'block';
       celebrationHiddenStage.innerHTML = '';
       celebrationHiddenStage.appendChild(buildIframe(CELEBRATION_EMBED_SRC));
 
       startConfetti();
       scheduleEndFallback(240);
-    }
-
-    function startCelebrationMusic() {
-      celebrationBtn.style.display = 'none';
-      mountCelebrationPlayer();
     }
 
     function revealDecision() {
@@ -458,7 +436,13 @@
       drawConfetti();
     }
 
-    updateCountdown();
+    window.addEventListener('DOMContentLoaded', () => {
+      updateCountdown();
+      if (!isRevealed) {
+        startWaitingMusic();
+      }
+    });
+
     const timer = setInterval(updateCountdown, 1000);
   </script>
 </body>
