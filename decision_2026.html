@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -23,6 +24,15 @@
       text-align: center;
       overflow-x: hidden;
       position: relative;
+    }
+
+    /* Fondo sólido para cubrir el reproductor sin ocultarlo de YouTube */
+    .bg-cover {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #1e293b, #090d16);
+      z-index: 2;
+      pointer-events: none;
     }
 
     #confetti-canvas {
@@ -161,14 +171,15 @@
       animation: fadeInScale 0.8s ease forwards;
     }
 
+    /* Reproductores dentro del viewport con tamaño válido pero detrás del fondo */
     .hidden-player {
       position: fixed;
-      width: 1px;
-      height: 1px;
-      opacity: 0;
+      top: 0;
+      left: 0;
+      width: 320px;
+      height: 200px;
+      z-index: 1;
       pointer-events: none;
-      left: -9999px;
-      overflow: hidden;
     }
 
     @keyframes fadeInScale {
@@ -184,6 +195,13 @@
   </style>
 </head>
 <body>
+  <!-- Reproductores detrás del fondo -->
+  <div id="waiting-hidden-stage" class="hidden-player"></div>
+  <div id="celebration-hidden-stage" class="hidden-player"></div>
+
+  <!-- Capa de fondo visual -->
+  <div class="bg-cover"></div>
+
   <canvas id="confetti-canvas"></canvas>
 
   <div class="card">
@@ -207,7 +225,7 @@
       </div>
 
       <div class="controls">
-        <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
+        <button type="button" class="btn" id="play-waiting-btn" onclick="enableAudioNow()">
           Reproducir
         </button>
       </div>
@@ -223,21 +241,19 @@
     </div>
   </div>
 
-  <!-- Cuadros de reproducción ocultos -->
-  <div id="waiting-hidden-stage" class="hidden-player"></div>
-  <div id="celebration-hidden-stage" class="hidden-player"></div>
-
   <script>
-    // Fecha objetivo: 30 de noviembre de 2026 a las 18:20:00 (6:20 PM)
-    const targetDate = new Date(2026, 10, 30, 18, 20, 0).getTime();
+    // Fecha objetivo: 30 de noviembre de 2026 a las 18:22:00 (6:22 PM)
+    const targetDate = new Date(2026, 10, 30, 18, 22, 0).getTime();
 
-    const WAITING_EMBED_SRC = 'https://www.youtube.com/embed/_6-_y6DTahc?si=DQtcgVpVzajvLu2I&autoplay=1&enablejsapi=1&loop=1&playlist=_6-_y6DTahc';
-    const CELEBRATION_EMBED_SRC = 'https://www.youtube.com/embed/ONka4Ti_UWU?si=IaH0Ajv8belPOsf6&controls=0&autoplay=1&enablejsapi=1';
+    const WAITING_VIDEO_ID = '_6-_y6DTahc';
+    const CELEBRATION_VIDEO_ID = 'ONka4Ti_UWU';
 
     let isRevealed = false;
     let celebrationStarted = false;
     let songEndedHandled = false;
     let songEndBackupTimer = null;
+    let waitingIframe = null;
+    let celebrationIframe = null;
 
     const hoursEl = document.getElementById('hours');
     const minutesEl = document.getElementById('minutes');
@@ -249,29 +265,41 @@
     const celebrationHiddenStage = document.getElementById('celebration-hidden-stage');
     const songMessage = document.getElementById('song-message');
 
-    function buildIframe(src) {
+    function sendCommand(iframe, func, args = []) {
+      if (!iframe || !iframe.contentWindow) return;
+      try {
+        iframe.contentWindow.postMessage(JSON.stringify({
+          event: 'command',
+          func: func,
+          args: args
+        }), '*');
+      } catch (_) {}
+    }
+
+    function buildIframe(videoId, loop) {
       const iframe = document.createElement('iframe');
-      iframe.width = '560';
-      iframe.height = '315';
+      iframe.width = '320';
+      iframe.height = '200';
+      let src = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&enablejsapi=1&controls=0&playsinline=1&rel=0`;
+      if (loop) {
+        src += `&loop=1&playlist=${videoId}`;
+      }
       iframe.src = src;
-      iframe.title = 'YouTube video player';
+      iframe.title = 'YouTube audio player';
       iframe.frameBorder = '0';
       iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
       iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-      iframe.allowFullscreen = true;
+
       iframe.addEventListener('load', () => {
         try {
           iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
-          iframe.contentWindow.postMessage(JSON.stringify({
-            event: 'command',
-            func: 'addEventListener',
-            args: ['onStateChange']
-          }), '*');
-          iframe.contentWindow.postMessage(JSON.stringify({
-            event: 'command',
-            func: 'playVideo',
-            args: []
-          }), '*');
+          sendCommand(iframe, 'addEventListener', ['onStateChange']);
+          sendCommand(iframe, 'playVideo');
+          setTimeout(() => {
+            sendCommand(iframe, 'unMute');
+            sendCommand(iframe, 'setVolume', [100]);
+            sendCommand(iframe, 'playVideo');
+          }, 300);
         } catch (_) {}
       });
       return iframe;
@@ -301,37 +329,65 @@
           return;
         }
       }
-      if (!celebrationStarted || typeof data !== 'object') return;
+      if (typeof data !== 'object') return;
 
-      if (data.info && typeof data.info.duration === 'number' && data.info.duration > 0) {
-        const remaining = data.info.duration - (data.info.currentTime || 0);
-        if (remaining > 0) {
-          scheduleEndFallback(remaining);
+      // Si ya está sonando sin silencio, ocultar el botón de respaldo
+      if (data.event === 'infoDelivery' && data.info) {
+        if (data.info.playerState === 1 && data.info.muted === false && !isRevealed) {
+          waitingBtn.style.display = 'none';
+        }
+        if (celebrationStarted && typeof data.info.duration === 'number' && data.info.duration > 0) {
+          const remaining = data.info.duration - (data.info.currentTime || 0);
+          if (remaining > 0) {
+            scheduleEndFallback(remaining);
+          }
+        }
+        if (celebrationStarted && data.info.playerState === 0) {
+          onSongComplete();
         }
       }
 
-      if (data.event === 'onStateChange' && data.info === 0) {
-        onSongComplete();
-      } else if (data.event === 'infoDelivery' && data.info && data.info.playerState === 0) {
+      if (celebrationStarted && data.event === 'onStateChange' && data.info === 0) {
         onSongComplete();
       }
     });
 
     function startWaitingMusic() {
       if (isRevealed) return;
-      waitingBtn.style.display = 'none';
       waitingHiddenStage.innerHTML = '';
-      waitingHiddenStage.appendChild(buildIframe(WAITING_EMBED_SRC));
+      waitingIframe = buildIframe(WAITING_VIDEO_ID, true);
+      waitingHiddenStage.appendChild(waitingIframe);
     }
+
+    function enableAudioNow() {
+      if (!isRevealed) {
+        if (!waitingIframe) startWaitingMusic();
+        sendCommand(waitingIframe, 'unMute');
+        sendCommand(waitingIframe, 'setVolume', [100]);
+        sendCommand(waitingIframe, 'playVideo');
+        waitingBtn.style.display = 'none';
+      } else if (celebrationIframe) {
+        sendCommand(celebrationIframe, 'unMute');
+        sendCommand(celebrationIframe, 'setVolume', [100]);
+        sendCommand(celebrationIframe, 'playVideo');
+      }
+    }
+
+    // Desbloquear audio inmediatamente al primer clic, toque o tecla en cualquier parte
+    ['click', 'touchstart', 'keydown'].forEach((evt) => {
+      document.addEventListener(evt, enableAudioNow, { once: true, passive: true });
+    });
 
     function mountCelebrationPlayer() {
       if (songEndedHandled) return;
       celebrationStarted = true;
       waitingHiddenStage.innerHTML = '';
+      waitingIframe = null;
 
       songMessage.style.display = 'block';
       celebrationHiddenStage.innerHTML = '';
-      celebrationHiddenStage.appendChild(buildIframe(CELEBRATION_EMBED_SRC));
+      celebrationIframe = buildIframe(CELEBRATION_VIDEO_ID, false);
+      celebrationHiddenStage.appendChild(celebrationIframe);
 
       startConfetti();
       scheduleEndFallback(240);
