@@ -129,6 +129,15 @@
       transform: translateY(-1px);
     }
 
+    .btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
+
+    .btn-primary:hover {
+      background: #0369a1;
+    }
+
     .reveal {
       display: none;
       animation: fadeInScale 0.9s ease forwards;
@@ -211,7 +220,7 @@
           <small>Segundos</small>
         </div>
       </div>
-      <p class="target-note">Se revelará hoy a las 4:32 PM</p>
+      <p class="target-note">Se revelará hoy a las 6:17 PM</p>
 
       <div class="controls">
         <button type="button" class="btn" id="play-waiting-btn" onclick="startWaitingMusic()">
@@ -224,6 +233,12 @@
       <div class="career">Ingeniería en Ciencias de la Computación</div>
       <div class="university">Universidad Don Bosco (UDB)</div>
 
+      <div class="controls" style="margin-top: 28px;">
+        <button type="button" class="btn btn-primary" id="play-celebration-btn" onclick="startCelebrationMusic()">
+          Reproducir
+        </button>
+      </div>
+
       <div id="after-song-message" class="after-song-message">
         Este es el comienzo de una nueva etapa.
       </div>
@@ -235,17 +250,16 @@
   <div id="celebration-hidden-stage" class="hidden-player"></div>
 
   <script>
-    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 16:32:00 (4:32 PM)
-    const targetDate = new Date(2026, 10, 30, 16, 32, 0).getTime();
+    // Fecha objetivo: Hoy 30 de noviembre de 2026 a las 18:17:00 (6:17 PM)
+    const targetDate = new Date(2026, 10, 30, 18, 17, 0).getTime();
 
     const WAITING_EMBED_SRC = 'https://www.youtube.com/embed/_6-_y6DTahc?si=DQtcgVpVzajvLu2I&autoplay=1&enablejsapi=1&loop=1&playlist=_6-_y6DTahc';
     const CELEBRATION_EMBED_SRC = 'https://www.youtube.com/embed/ONka4Ti_UWU?si=IaH0Ajv8belPOsf6&controls=0&autoplay=1&enablejsapi=1';
 
-    const TWO_MINUTES_MS = 2 * 60 * 1000;
-
     let isRevealed = false;
     let celebrationStarted = false;
-    let twoMinuteTimer = null;
+    let songEndedHandled = false;
+    let songEndBackupTimer = null;
 
     const hoursEl = document.getElementById('hours');
     const minutesEl = document.getElementById('minutes');
@@ -253,6 +267,7 @@
     const countdownSection = document.getElementById('countdown-section');
     const revealSection = document.getElementById('reveal-section');
     const waitingBtn = document.getElementById('play-waiting-btn');
+    const celebrationBtn = document.getElementById('play-celebration-btn');
     const waitingHiddenStage = document.getElementById('waiting-hidden-stage');
     const celebrationHiddenStage = document.getElementById('celebration-hidden-stage');
     const afterSongMessage = document.getElementById('after-song-message');
@@ -267,13 +282,59 @@
       iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
       iframe.referrerPolicy = 'strict-origin-when-cross-origin';
       iframe.allowFullscreen = true;
+      iframe.addEventListener('load', () => {
+        try {
+          iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
+          iframe.contentWindow.postMessage(JSON.stringify({
+            event: 'command',
+            func: 'addEventListener',
+            args: ['onStateChange']
+          }), '*');
+        } catch (_) {}
+      });
       return iframe;
     }
 
-    function showFinalMessageAfterTwoMinutes() {
+    function onSongComplete() {
+      if (songEndedHandled) return;
+      songEndedHandled = true;
+      clearTimeout(songEndBackupTimer);
       stopConfetti();
       afterSongMessage.style.display = 'block';
     }
+
+    function scheduleEndFallback(durationSeconds) {
+      clearTimeout(songEndBackupTimer);
+      if (durationSeconds && durationSeconds > 0 && !songEndedHandled) {
+        songEndBackupTimer = setTimeout(onSongComplete, durationSeconds * 1000 + 800);
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      if (!event.data) return;
+      let data = event.data;
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch (_) {
+          return;
+        }
+      }
+      if (!celebrationStarted || typeof data !== 'object') return;
+
+      if (data.info && typeof data.info.duration === 'number' && data.info.duration > 0) {
+        const remaining = data.info.duration - (data.info.currentTime || 0);
+        if (remaining > 0) {
+          scheduleEndFallback(remaining);
+        }
+      }
+
+      if (data.event === 'onStateChange' && data.info === 0) {
+        onSongComplete();
+      } else if (data.event === 'infoDelivery' && data.info && data.info.playerState === 0) {
+        onSongComplete();
+      }
+    });
 
     function startWaitingMusic() {
       waitingBtn.style.display = 'none';
@@ -282,7 +343,7 @@
     }
 
     function mountCelebrationPlayer() {
-      if (celebrationStarted) return;
+      if (songEndedHandled) return;
       celebrationStarted = true;
       waitingHiddenStage.innerHTML = '';
 
@@ -290,8 +351,12 @@
       celebrationHiddenStage.appendChild(buildIframe(CELEBRATION_EMBED_SRC));
 
       startConfetti();
-      clearTimeout(twoMinuteTimer);
-      twoMinuteTimer = setTimeout(showFinalMessageAfterTwoMinutes, TWO_MINUTES_MS);
+      scheduleEndFallback(240);
+    }
+
+    function startCelebrationMusic() {
+      celebrationBtn.style.display = 'none';
+      mountCelebrationPlayer();
     }
 
     function revealDecision() {
@@ -323,7 +388,7 @@
       secondsEl.textContent = String(seconds).padStart(2, '0');
     }
 
-    // Confeti abundante durante los 2 minutos de celebración
+    // Confeti abundante hasta que termine la segunda canción
     const canvas = document.getElementById('confetti-canvas');
     const ctx = canvas.getContext('2d');
     let confettiPieces = [];
@@ -386,6 +451,7 @@
     }
 
     function startConfetti() {
+      if (songEndedHandled) return;
       canvas.style.display = 'block';
       confettiPieces = createConfettiPieces(420);
       cancelAnimationFrame(confettiAnimationId);
