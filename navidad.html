@@ -183,6 +183,10 @@
       background: rgba(25, 35, 55, 0.95);
     }
 
+    #sim-btn.hidden {
+      display: none;
+    }
+
     #sound-btn.hidden {
       opacity: 0;
       pointer-events: none;
@@ -219,7 +223,7 @@
   <div id="overlay"></div>
 
   <div class="controls-bar">
-    <button id="sim-btn" type="button">🧪 Simular 15s + Fiesta</button>
+    <button id="sim-btn" class="hidden" type="button">🧪 Simular 15s + Fiesta</button>
     <button id="sound-btn" type="button">🔊 Activar sonido</button>
   </div>
 
@@ -287,10 +291,13 @@
       boxes[unit].classList.toggle('is-hidden', !visible);
     }
 
+    function toggleSimButton() {
+      simBtn.classList.toggle('hidden');
+    }
+
     function ensureCountdownVideoLoop() {
       if (isFinished || !playerBgCountdown?.playVideo || !playerBgCountdown?.getPlayerState) return;
       const state = playerBgCountdown.getPlayerState();
-      // 1 = PLAYING, 3 = BUFFERING
       if (state !== 1 && state !== 3) {
         playerBgCountdown.mute();
         playerBgCountdown.playVideo();
@@ -539,9 +546,28 @@
       forceEnableAudio();
     });
 
+    // Atajo secreto: Ctrl + Alt + 2027 (o Ctrl + Shift + F) para mostrar/ocultar el botón de simulación
+    let digitBuffer = '';
+    document.addEventListener('keydown', (event) => {
+      forceEnableAudio();
+
+      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        toggleSimButton();
+        return;
+      }
+
+      if (event.ctrlKey && event.altKey && /^[0-9]$/.test(event.key)) {
+        digitBuffer = (digitBuffer + event.key).slice(-4);
+        if (digitBuffer === '2027') {
+          digitBuffer = '';
+          toggleSimButton();
+        }
+      }
+    });
+
     document.addEventListener('click', forceEnableAudio);
     document.addEventListener('touchstart', forceEnableAudio, { passive: true });
-    document.addEventListener('keydown', forceEnableAudio);
 
     setInterval(updateCountdown, 200);
     updateCountdown();
