@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Año Nuevo 2027</title>
+  <title>Año Nuevo 2028</title>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after {
@@ -227,7 +227,7 @@
   </div>
 
   <main id="countdown-container">
-    <h1 class="title">Año Nuevo 2027</h1>
+    <h1 class="title">Año Nuevo 2028</h1>
     <div class="timer-grid">
       <div class="time-box" id="box-days">
         <div class="time-value" id="days">00</div>
@@ -250,8 +250,8 @@
 
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    // Fecha objetivo: 1 de enero de 2027 a las 12:00 AM (00:00:00) hora de El Salvador (UTC-6)
-    const TARGET_DATE = new Date('2027-01-01T00:00:00-06:00').getTime();
+    // Fecha objetivo: 1 de enero de 2028 a las 12:00 AM (00:00:00) hora de El Salvador (UTC-6)
+    const TARGET_DATE = new Date('2028-01-01T00:00:00-06:00').getTime();
     const SIMULATION_DURATION_MS = 15000;
 
     // Multimedia de cuenta regresiva (espera)
@@ -493,7 +493,7 @@
       playerAudioCelebration?.playVideo?.();
 
       speakText('¡Feliz Año Nuevo!');
-      simBtn.textContent = '↺ Volver a Año Nuevo 2027';
+      simBtn.textContent = '↺ Volver a Año Nuevo 2028';
     }
 
     function resetToRealCountdown() {
@@ -574,7 +574,7 @@
       forceEnableAudio();
     });
 
-    // Atajo secreto: Ctrl + Alt + 2027 (o Ctrl + Shift + F) para mostrar/ocultar el botón de simulación
+    // Atajo secreto: Ctrl + Alt + 2028 (o Ctrl + Shift + F) para mostrar/ocultar el botón de simulación
     let digitBuffer = '';
     document.addEventListener('keydown', (event) => {
       forceEnableAudio();
@@ -587,7 +587,7 @@
 
       if (event.ctrlKey && event.altKey && /^[0-9]$/.test(event.key)) {
         digitBuffer = (digitBuffer + event.key).slice(-4);
-        if (digitBuffer === '2027') {
+        if (digitBuffer === '2028') {
           digitBuffer = '';
           toggleSimButton();
         }
