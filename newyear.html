@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Año Nuevo 2028</title>
+  <link rel="icon" type="image/png" href="Gemini_Generated_Image_5475f148f30c4fe9.png" />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after {
@@ -28,8 +29,8 @@
       left: 0;
       width: 320px;
       height: 200px;
-      opacity: 0;
-      z-index: -1;
+      opacity: 0.01;
+      z-index: 0;
       pointer-events: none;
       overflow: hidden;
     }
@@ -43,8 +44,7 @@
       z-index: 1;
       pointer-events: none;
       background-color: #000;
-      opacity: 0;
-      transition: opacity 0.6s ease;
+      transition: opacity 0.8s ease;
     }
 
     .video-bg-wrapper iframe {
@@ -61,15 +61,8 @@
     }
 
     #celebration-video-wrapper {
+      opacity: 0;
       z-index: 2;
-    }
-
-    body:not(.finished) #countdown-video-wrapper.is-playing {
-      opacity: 1;
-    }
-
-    body.finished #celebration-video-wrapper.is-playing {
-      opacity: 1;
     }
 
     #overlay {
@@ -194,7 +187,8 @@
       background: rgba(25, 35, 55, 0.95);
     }
 
-    #sim-btn.hidden {
+    #sim-btn.hidden,
+    #restart-audio-btn.hidden {
       display: none;
     }
 
@@ -204,9 +198,14 @@
     }
 
     body.finished #countdown-container,
-    body.finished #overlay {
+    body.finished #overlay,
+    body.finished #countdown-video-wrapper {
       opacity: 0;
       pointer-events: none;
+    }
+
+    body.finished #celebration-video-wrapper {
+      opacity: 1;
     }
   </style>
 </head>
@@ -229,6 +228,7 @@
 
   <div class="controls-bar">
     <button id="sim-btn" class="hidden" type="button">🧪 Simular 15s + Fiesta</button>
+    <button id="restart-audio-btn" class="hidden" type="button">⏮ Reiniciar canción</button>
     <button id="sound-btn" type="button">🔊 Activar sonido</button>
   </div>
 
@@ -259,6 +259,7 @@
     // Fecha objetivo: 1 de enero de 2028 a las 12:00 AM (00:00:00) hora de El Salvador (UTC-6)
     const TARGET_DATE = new Date('2028-01-01T00:00:00-06:00').getTime();
     const SIMULATION_DURATION_MS = 15000;
+    const AUDIO_SAVE_KEY = 'ano_nuevo_audio_progress';
 
     // Videos de fondo (sin audio, en bucle)
     const VIDEO_BG_COUNTDOWN_ID = '98PRtr2J4-E';
@@ -294,8 +295,7 @@
 
     const soundBtn = document.getElementById('sound-btn');
     const simBtn = document.getElementById('sim-btn');
-    const countdownWrapper = document.getElementById('countdown-video-wrapper');
-    const celebrationWrapper = document.getElementById('celebration-video-wrapper');
+    const restartAudioBtn = document.getElementById('restart-audio-btn');
 
     const boxes = {
       days: document.getElementById('box-days'),
@@ -315,8 +315,53 @@
       boxes[unit].classList.toggle('is-hidden', !visible);
     }
 
-    function toggleSimButton() {
+    function toggleSecretButtons() {
       simBtn.classList.toggle('hidden');
+      restartAudioBtn.classList.toggle('hidden');
+    }
+
+    function saveAudioProgress(player, trackKey) {
+      if (!trackKey || !player?.getCurrentTime || !player?.getPlayerState) return;
+      if (player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+      try {
+        const time = Math.floor(player.getCurrentTime());
+        localStorage.setItem(AUDIO_SAVE_KEY, JSON.stringify({ trackKey, time }));
+      } catch (_) {}
+    }
+
+    function getSavedAudioProgress(trackKey) {
+      try {
+        const raw = localStorage.getItem(AUDIO_SAVE_KEY);
+        if (!raw) return 0;
+        const saved = JSON.parse(raw);
+        return saved.trackKey === trackKey && saved.time > 2 ? saved.time : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    function clearSavedAudioProgress() {
+      try {
+        localStorage.removeItem(AUDIO_SAVE_KEY);
+      } catch (_) {}
+    }
+
+    function startAudioProgressSaver() {
+      setInterval(() => {
+        if (isFinished) {
+          saveAudioProgress(playerAudioCelebration, 'celebration');
+        } else {
+          saveAudioProgress(playerAudioCountdown, currentCountdownTrack);
+        }
+      }, 1000);
+
+      window.addEventListener('beforeunload', () => {
+        if (isFinished) {
+          saveAudioProgress(playerAudioCelebration, 'celebration');
+        } else {
+          saveAudioProgress(playerAudioCountdown, currentCountdownTrack);
+        }
+      });
     }
 
     function getTotalSecondsLeft() {
@@ -337,14 +382,15 @@
       return 'early';
     }
 
-    function switchCountdownTrack(trackKey) {
+    function switchCountdownTrack(trackKey, startSeconds = 0) {
       if (isFinished || currentCountdownTrack === trackKey) return;
       currentCountdownTrack = trackKey;
+      if (startSeconds === 0) clearSavedAudioProgress();
       if (!audioCountdownReady || !playerAudioCountdown?.loadVideoById) return;
 
       playerAudioCountdown.loadVideoById({
         videoId: AUDIO_TRACKS[trackKey],
-        startSeconds: 0
+        startSeconds
       });
       playerAudioCountdown.setVolume(100);
       playerAudioCountdown.playVideo();
@@ -371,9 +417,17 @@
       countdownLoopTimer = setInterval(ensureVideoLoop, 2000);
     }
 
+    function applyReferrerPolicy(player) {
+      try {
+        const iframe = player?.getIframe?.();
+        if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      } catch (_) {}
+    }
+
     function onYouTubeIframeAPIReady() {
       const initialTrack = getDesiredCountdownTrack(getTotalSecondsLeft());
       currentCountdownTrack = initialTrack;
+      const initialSavedSec = getSavedAudioProgress(initialTrack);
 
       playerBgCountdown = new YT.Player('bg-video-countdown', {
         videoId: VIDEO_BG_COUNTDOWN_ID,
@@ -384,6 +438,7 @@
         },
         events: {
           onReady: (e) => {
+            applyReferrerPolicy(e.target);
             e.target.mute();
             if (!isFinished) {
               e.target.playVideo();
@@ -391,17 +446,12 @@
             }
           },
           onStateChange: (e) => {
-            if (e.data === YT.PlayerState.PLAYING && !isFinished) {
-              countdownWrapper.classList.add('is-playing');
-            } else {
-              countdownWrapper.classList.remove('is-playing');
-            }
-
             if (!isFinished && (e.data === YT.PlayerState.ENDED || e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED)) {
               e.target.mute();
               e.target.playVideo();
             }
-          }
+          },
+          onError: (e) => console.warn('Error video espera:', e.data)
         }
       });
 
@@ -410,17 +460,21 @@
         height: '200',
         videoId: AUDIO_TRACKS[initialTrack],
         playerVars: {
-          autoplay: 1, mute: 1, controls: 0, playsinline: 1
+          autoplay: 1, mute: 1, controls: 0, playsinline: 1,
+          start: initialSavedSec
         },
         events: {
           onReady: (e) => {
+            applyReferrerPolicy(e.target);
             audioCountdownReady = true;
             if (!isFinished) {
               const targetTrack = getDesiredCountdownTrack(getTotalSecondsLeft());
+              const savedSec = getSavedAudioProgress(targetTrack);
               if (targetTrack !== initialTrack) {
                 currentCountdownTrack = null;
-                switchCountdownTrack(targetTrack);
+                switchCountdownTrack(targetTrack, savedSec);
               } else {
+                if (savedSec > 0) e.target.seekTo(savedSec, true);
                 e.target.playVideo();
               }
               setTimeout(() => {
@@ -437,18 +491,21 @@
               soundBtn.classList.add('hidden');
             }
             if (e.data === YT.PlayerState.ENDED && !isFinished) {
+              clearSavedAudioProgress();
               if (currentCountdownTrack === 'early' || currentCountdownTrack === 'afterFiveMin') {
+                e.target.seekTo(0, true);
                 e.target.playVideo();
               } else if (currentCountdownTrack === 'beforePreFiveMin') {
-                switchCountdownTrack('preFiveMin');
+                switchCountdownTrack('preFiveMin', 0);
               } else if (currentCountdownTrack === 'preFiveMin') {
-                switchCountdownTrack('fiveMin');
+                switchCountdownTrack('fiveMin', 0);
               } else if (currentCountdownTrack === 'fiveMin') {
                 fiveMinEnded = true;
-                switchCountdownTrack('afterFiveMin');
+                switchCountdownTrack('afterFiveMin', 0);
               }
             }
-          }
+          },
+          onError: (e) => console.warn('Error audio espera:', e.data)
         }
       });
 
@@ -461,6 +518,7 @@
         },
         events: {
           onReady: (e) => {
+            applyReferrerPolicy(e.target);
             e.target.mute();
             if (isFinished) {
               e.target.playVideo();
@@ -468,17 +526,12 @@
             }
           },
           onStateChange: (e) => {
-            if (e.data === YT.PlayerState.PLAYING && isFinished) {
-              celebrationWrapper.classList.add('is-playing');
-            } else {
-              celebrationWrapper.classList.remove('is-playing');
-            }
-
             if (isFinished && (e.data === YT.PlayerState.ENDED || e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED)) {
               e.target.mute();
               e.target.playVideo();
             }
-          }
+          },
+          onError: (e) => console.warn('Error video celebración:', e.data)
         }
       });
 
@@ -492,8 +545,11 @@
         },
         events: {
           onReady: (e) => {
+            applyReferrerPolicy(e.target);
             e.target.setVolume(100);
             if (isFinished) {
+              const savedSec = getSavedAudioProgress('celebration');
+              if (savedSec > 0) e.target.seekTo(savedSec, true);
               e.target.playVideo();
               setTimeout(() => {
                 if (isFinished) {
@@ -509,9 +565,12 @@
               soundBtn.classList.add('hidden');
             }
             if (e.data === YT.PlayerState.ENDED && isFinished) {
+              clearSavedAudioProgress();
+              e.target.seekTo(0, true);
               e.target.playVideo();
             }
-          }
+          },
+          onError: (e) => console.warn('Error audio celebración:', e.data)
         }
       });
     }
@@ -534,6 +593,19 @@
         playerAudioCelebration.unMute();
         playerAudioCelebration.setVolume(100);
         playerAudioCelebration.playVideo();
+        soundBtn.classList.add('hidden');
+      }
+    }
+
+    function restartCurrentSong() {
+      clearSavedAudioProgress();
+      unlockSpeech();
+      const activePlayer = isFinished ? playerAudioCelebration : playerAudioCountdown;
+      if (activePlayer?.seekTo) {
+        activePlayer.seekTo(0, true);
+        activePlayer.unMute?.();
+        activePlayer.setVolume?.(100);
+        activePlayer.playVideo?.();
         soundBtn.classList.add('hidden');
       }
     }
@@ -562,9 +634,9 @@
       if (isFinished) return;
       isFinished = true;
       simulationEndTime = null;
+      clearSavedAudioProgress();
 
       document.body.classList.add('finished');
-      countdownWrapper.classList.remove('is-playing');
       playerBgCountdown?.stopVideo?.();
       playerAudioCountdown?.stopVideo?.();
 
@@ -587,7 +659,6 @@
       lastSpokenSecond = null;
 
       document.body.classList.remove('finished');
-      celebrationWrapper.classList.remove('is-playing');
       playerAudioCelebration?.stopVideo?.();
       playerBgCelebration?.stopVideo?.();
 
@@ -597,7 +668,7 @@
 
       currentCountdownTrack = null;
       const trackToPlay = getDesiredCountdownTrack(getTotalSecondsLeft());
-      switchCountdownTrack(trackToPlay);
+      switchCountdownTrack(trackToPlay, 0);
       playerAudioCountdown?.unMute?.();
       playerAudioCountdown?.setVolume?.(100);
 
@@ -621,7 +692,7 @@
       const totalSeconds = Math.ceil(diff / 1000);
       const desiredTrack = getDesiredCountdownTrack(totalSeconds);
       if (audioCountdownReady && desiredTrack !== currentCountdownTrack) {
-        switchCountdownTrack(desiredTrack);
+        switchCountdownTrack(desiredTrack, 0);
       }
 
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -663,19 +734,32 @@
       updateCountdown();
     });
 
+    restartAudioBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      restartCurrentSong();
+    });
+
     soundBtn.addEventListener('click', (event) => {
       event.stopPropagation();
       forceEnableAudio();
     });
 
-    // Atajo secreto: Ctrl + Alt + 2028 (o Ctrl + Shift + F) para mostrar/ocultar el botón de simulación
+    // Atajos:
+    // - Ctrl + Shift + F (o Ctrl + Alt + 2028): muestra/oculta los botones de prueba y reinicio de canción
+    // - Alt + R: regresa la canción actual al segundo 0:00
     let digitBuffer = '';
     document.addEventListener('keydown', (event) => {
       forceEnableAudio();
 
+      if (event.altKey && !event.ctrlKey && event.key.toLowerCase() === 'r') {
+        event.preventDefault();
+        restartCurrentSong();
+        return;
+      }
+
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'f') {
         event.preventDefault();
-        toggleSimButton();
+        toggleSecretButtons();
         return;
       }
 
@@ -683,7 +767,7 @@
         digitBuffer = (digitBuffer + event.key).slice(-4);
         if (digitBuffer === '2028') {
           digitBuffer = '';
-          toggleSimButton();
+          toggleSecretButtons();
         }
       }
     });
@@ -691,6 +775,7 @@
     document.addEventListener('click', forceEnableAudio);
     document.addEventListener('touchstart', forceEnableAudio, { passive: true });
 
+    startAudioProgressSaver();
     setInterval(updateCountdown, 200);
     updateCountdown();
   </script>
