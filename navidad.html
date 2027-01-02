@@ -28,8 +28,10 @@
       left: 0;
       width: 320px;
       height: 200px;
+      opacity: 0.01;
       z-index: 0;
       pointer-events: none;
+      overflow: hidden;
     }
 
     .video-bg-wrapper {
@@ -41,7 +43,7 @@
       z-index: 1;
       pointer-events: none;
       background-color: #000;
-      transition: opacity 1s ease;
+      transition: opacity 0.8s ease;
     }
 
     .video-bg-wrapper iframe {
@@ -52,8 +54,9 @@
       height: 56.25vw;
       min-height: 100vh;
       min-width: 177.77vh;
-      transform: translate(-50%, -50%);
+      transform: translate(-50%, -50%) scale(1.18);
       border: none;
+      pointer-events: none;
     }
 
     #celebration-video-wrapper {
@@ -183,7 +186,8 @@
       background: rgba(25, 35, 55, 0.95);
     }
 
-    #sim-btn.hidden {
+    #sim-btn.hidden,
+    #restart-audio-btn.hidden {
       display: none;
     }
 
@@ -194,8 +198,7 @@
 
     body.finished #countdown-container,
     body.finished #overlay,
-    body.finished #countdown-video-wrapper,
-    body.finished #sound-btn {
+    body.finished #countdown-video-wrapper {
       opacity: 0;
       pointer-events: none;
     }
@@ -224,6 +227,7 @@
 
   <div class="controls-bar">
     <button id="sim-btn" class="hidden" type="button">🧪 Simular 15s + Fiesta</button>
+    <button id="restart-audio-btn" class="hidden" type="button">⏮ Reiniciar canción</button>
     <button id="sound-btn" type="button">🔊 Activar sonido</button>
   </div>
 
@@ -253,6 +257,8 @@
   <script>
     const TARGET_DATE = new Date(2027, 11, 25, 0, 0, 0, 0).getTime();
     const SIMULATION_DURATION_MS = 15000;
+    const SECRET_BUTTONS_HIDE_MS = 15000;
+    const AUDIO_SAVE_KEY = 'navidad_2027_audio_progress';
 
     const VIDEO_BG_COUNTDOWN_ID = 'iuwmrSlCvIY';
     const AUDIO_COUNTDOWN_ID = 'MUaEUJUtwtw';
@@ -269,9 +275,12 @@
     let simulationEndTime = null;
     let lastSpokenSecond = null;
     let countdownLoopTimer = null;
+    let secretButtonsTimer = null;
 
     const soundBtn = document.getElementById('sound-btn');
     const simBtn = document.getElementById('sim-btn');
+    const restartAudioBtn = document.getElementById('restart-audio-btn');
+    const controlsBar = document.querySelector('.controls-bar');
 
     const boxes = {
       days: document.getElementById('box-days'),
@@ -291,8 +300,71 @@
       boxes[unit].classList.toggle('is-hidden', !visible);
     }
 
-    function toggleSimButton() {
-      simBtn.classList.toggle('hidden');
+    function hideSecretButtons() {
+      simBtn.classList.add('hidden');
+      restartAudioBtn.classList.add('hidden');
+      clearTimeout(secretButtonsTimer);
+      secretButtonsTimer = null;
+    }
+
+    function resetSecretButtonsTimer() {
+      clearTimeout(secretButtonsTimer);
+      secretButtonsTimer = setTimeout(hideSecretButtons, SECRET_BUTTONS_HIDE_MS);
+    }
+
+    function toggleSecretButtons() {
+      const areHidden = simBtn.classList.contains('hidden');
+      if (areHidden) {
+        simBtn.classList.remove('hidden');
+        restartAudioBtn.classList.remove('hidden');
+        resetSecretButtonsTimer();
+      } else {
+        hideSecretButtons();
+      }
+    }
+
+    function saveAudioProgress(player, trackKey) {
+      if (!trackKey || !player?.getCurrentTime || !player?.getPlayerState) return;
+      if (player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+      try {
+        const time = Math.floor(player.getCurrentTime());
+        localStorage.setItem(AUDIO_SAVE_KEY, JSON.stringify({ trackKey, time }));
+      } catch (_) {}
+    }
+
+    function getSavedAudioProgress(trackKey) {
+      try {
+        const raw = localStorage.getItem(AUDIO_SAVE_KEY);
+        if (!raw) return 0;
+        const saved = JSON.parse(raw);
+        return saved.trackKey === trackKey && saved.time > 2 ? saved.time : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    function clearSavedAudioProgress() {
+      try {
+        localStorage.removeItem(AUDIO_SAVE_KEY);
+      } catch (_) {}
+    }
+
+    function startAudioProgressSaver() {
+      setInterval(() => {
+        if (isFinished) {
+          if (!celebrationEnded) saveAudioProgress(playerAudioCelebration, 'celebration');
+        } else {
+          saveAudioProgress(playerAudioCountdown, 'countdown');
+        }
+      }, 1000);
+
+      window.addEventListener('beforeunload', () => {
+        if (isFinished) {
+          if (!celebrationEnded) saveAudioProgress(playerAudioCelebration, 'celebration');
+        } else {
+          saveAudioProgress(playerAudioCountdown, 'countdown');
+        }
+      });
     }
 
     function ensureCountdownVideoLoop() {
@@ -316,7 +388,16 @@
       }
     }
 
+    function applyReferrerPolicy(player) {
+      try {
+        const iframe = player?.getIframe?.();
+        if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      } catch (_) {}
+    }
+
     function onYouTubeIframeAPIReady() {
+      const initialSavedSec = getSavedAudioProgress('countdown');
+
       playerBgCountdown = new YT.Player('bg-video-countdown', {
         videoId: VIDEO_BG_COUNTDOWN_ID,
         playerVars: {
@@ -326,6 +407,7 @@
         },
         events: {
           onReady: (e) => {
+            applyReferrerPolicy(e.target);
             e.target.mute();
             if (!isFinished) {
               e.target.playVideo();
@@ -337,7 +419,8 @@
               e.target.mute();
               e.target.playVideo();
             }
-          }
+          },
+          onError: (e) => console.warn('Error video espera:', e.data)
         }
       });
 
@@ -347,25 +430,36 @@
         videoId: AUDIO_COUNTDOWN_ID,
         playerVars: {
           autoplay: 1, mute: 1, controls: 0, loop: 1,
-          playlist: AUDIO_COUNTDOWN_ID, playsinline: 1
+          playlist: AUDIO_COUNTDOWN_ID, playsinline: 1,
+          start: initialSavedSec
         },
         events: {
           onReady: (e) => {
+            applyReferrerPolicy(e.target);
             if (!isFinished) {
+              const savedSec = getSavedAudioProgress('countdown');
+              if (savedSec > 0) e.target.seekTo(savedSec, true);
               e.target.playVideo();
               setTimeout(() => {
-                e.target.unMute();
-                e.target.setVolume(100);
-                e.target.playVideo();
+                if (!isFinished) {
+                  e.target.unMute();
+                  e.target.setVolume(100);
+                  e.target.playVideo();
+                }
               }, 300);
             }
           },
           onStateChange: (e) => {
-            if (e.data === YT.PlayerState.PLAYING && !e.target.isMuted()) {
+            if (!isFinished && e.data === YT.PlayerState.PLAYING && !e.target.isMuted()) {
               soundBtn.classList.add('hidden');
             }
-            if (e.data === YT.PlayerState.ENDED && !isFinished) e.target.playVideo();
-          }
+            if (e.data === YT.PlayerState.ENDED && !isFinished) {
+              clearSavedAudioProgress();
+              e.target.seekTo(0, true);
+              e.target.playVideo();
+            }
+          },
+          onError: (e) => console.warn('Error audio espera:', e.data)
         }
       });
 
@@ -377,12 +471,19 @@
           modestbranding: 1, playsinline: 1, rel: 0
         },
         events: {
-          onReady: (e) => e.target.mute(),
+          onReady: (e) => {
+            applyReferrerPolicy(e.target);
+            e.target.mute();
+            if (isFinished && !celebrationEnded) {
+              e.target.playVideo();
+            }
+          },
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.ENDED && !celebrationEnded) {
               e.target.playVideo();
             }
-          }
+          },
+          onError: (e) => console.warn('Error video celebración:', e.data)
         }
       });
 
@@ -392,13 +493,33 @@
         videoId: AUDIO_CELEBRATION_ID,
         playerVars: { autoplay: 0, controls: 0, playsinline: 1 },
         events: {
-          onReady: (e) => e.target.setVolume(100),
+          onReady: (e) => {
+            applyReferrerPolicy(e.target);
+            e.target.setVolume(100);
+            if (isFinished && !celebrationEnded) {
+              const savedSec = getSavedAudioProgress('celebration');
+              if (savedSec > 0) e.target.seekTo(savedSec, true);
+              e.target.playVideo();
+              setTimeout(() => {
+                if (isFinished && !celebrationEnded) {
+                  e.target.unMute();
+                  e.target.setVolume(100);
+                  e.target.playVideo();
+                }
+              }, 300);
+            }
+          },
           onStateChange: (e) => {
+            if (isFinished && e.data === YT.PlayerState.PLAYING && !e.target.isMuted()) {
+              soundBtn.classList.add('hidden');
+            }
             if (e.data === YT.PlayerState.ENDED) {
               celebrationEnded = true;
+              clearSavedAudioProgress();
               playerBgCelebration?.pauseVideo?.();
             }
-          }
+          },
+          onError: (e) => console.warn('Error audio celebración:', e.data)
         }
       });
     }
@@ -421,6 +542,23 @@
         playerAudioCelebration.unMute();
         playerAudioCelebration.setVolume(100);
         playerAudioCelebration.playVideo();
+        soundBtn.classList.add('hidden');
+      }
+    }
+
+    function restartCurrentSong() {
+      clearSavedAudioProgress();
+      unlockSpeech();
+      if (isFinished) {
+        celebrationEnded = false;
+        playerBgCelebration?.playVideo?.();
+      }
+      const activePlayer = isFinished ? playerAudioCelebration : playerAudioCountdown;
+      if (activePlayer?.seekTo) {
+        activePlayer.seekTo(0, true);
+        activePlayer.unMute?.();
+        activePlayer.setVolume?.(100);
+        activePlayer.playVideo?.();
         soundBtn.classList.add('hidden');
       }
     }
@@ -450,6 +588,7 @@
       isFinished = true;
       celebrationEnded = false;
       simulationEndTime = null;
+      clearSavedAudioProgress();
       stopCountdownLoopMonitor();
 
       document.body.classList.add('finished');
@@ -530,6 +669,7 @@
 
     simBtn.addEventListener('click', (event) => {
       event.stopPropagation();
+      resetSecretButtonsTimer();
       unlockSpeech();
       if (simulationEndTime !== null || isFinished) {
         resetToRealCountdown();
@@ -541,19 +681,39 @@
       updateCountdown();
     });
 
+    restartAudioBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      resetSecretButtonsTimer();
+      restartCurrentSong();
+    });
+
+    controlsBar.addEventListener('pointermove', () => {
+      if (!simBtn.classList.contains('hidden')) {
+        resetSecretButtonsTimer();
+      }
+    });
+
     soundBtn.addEventListener('click', (event) => {
       event.stopPropagation();
       forceEnableAudio();
     });
 
-    // Atajo secreto: Ctrl + Alt + 2027 (o Ctrl + Shift + F) para mostrar/ocultar el botón de simulación
+    // Atajos:
+    // - Ctrl + Shift + F (o Ctrl + Alt + 2027): muestra/oculta los botones de prueba y reinicio (se ocultan solos tras 15s sin actividad)
+    // - Alt + R: regresa la canción actual al segundo 0:00
     let digitBuffer = '';
     document.addEventListener('keydown', (event) => {
       forceEnableAudio();
 
+      if (event.altKey && !event.ctrlKey && event.key.toLowerCase() === 'r') {
+        event.preventDefault();
+        restartCurrentSong();
+        return;
+      }
+
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'f') {
         event.preventDefault();
-        toggleSimButton();
+        toggleSecretButtons();
         return;
       }
 
@@ -561,7 +721,7 @@
         digitBuffer = (digitBuffer + event.key).slice(-4);
         if (digitBuffer === '2027') {
           digitBuffer = '';
-          toggleSimButton();
+          toggleSecretButtons();
         }
       }
     });
@@ -569,6 +729,7 @@
     document.addEventListener('click', forceEnableAudio);
     document.addEventListener('touchstart', forceEnableAudio, { passive: true });
 
+    startAudioProgressSaver();
     setInterval(updateCountdown, 200);
     updateCountdown();
   </script>
