@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Año Nuevo 2028</title>
-  <link rel="icon" type="image/png" href="Gemini_Generated_Image_5475f148f30c4fe9.png" />
+  <link rel="icon" type="image/png" href="logo.png" />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after {
@@ -259,6 +259,7 @@
     // Fecha objetivo: 1 de enero de 2028 a las 12:00 AM (00:00:00) hora de El Salvador (UTC-6)
     const TARGET_DATE = new Date('2028-01-01T00:00:00-06:00').getTime();
     const SIMULATION_DURATION_MS = 15000;
+    const SECRET_BUTTONS_HIDE_MS = 15000;
     const AUDIO_SAVE_KEY = 'ano_nuevo_audio_progress';
 
     // Videos de fondo (sin audio, en bucle)
@@ -272,11 +273,12 @@
       beforePreFiveMin: 'EH3CO7DrpnI', // Duración ~3:06 (186s) -> inicia a los 11:59 (719s)
       preFiveMin: 'zihh1DaAMdw',       // Duración ~3:52 (233s) -> inicia a los 8:53 (533s)
       fiveMin: 'YJvOC9CgwFM',          // Duración ~3:03 (184s) -> inicia exactamente a los 5:00 (300s)
-      afterFiveMin: 'TAzU15Cls2Q'      // Suena al terminar 'fiveMin' en bucle hasta 0:00
+      afterFiveMin: 'TAzU15Cls2Q'      // Suena desde 1:56 (116s) o al terminar 'fiveMin' en bucle hasta 0:00
     };
 
     // Umbrales exactos en segundos restantes
     const FIVE_MIN_START_SEC = 300;              // 5:00
+    const AFTER_FIVE_MIN_START_SEC = 300 - 184;  // 1:56 (116s)
     const PRE_FIVE_MIN_START_SEC = 300 + 233;    // 8:53 (533s)
     const BEFORE_PRE_FIVE_START_SEC = 533 + 186; // 11:59 (719s)
 
@@ -292,10 +294,12 @@
     let simulationEndTime = null;
     let lastSpokenSecond = null;
     let countdownLoopTimer = null;
+    let secretButtonsTimer = null;
 
     const soundBtn = document.getElementById('sound-btn');
     const simBtn = document.getElementById('sim-btn');
     const restartAudioBtn = document.getElementById('restart-audio-btn');
+    const controlsBar = document.querySelector('.controls-bar');
 
     const boxes = {
       days: document.getElementById('box-days'),
@@ -315,9 +319,27 @@
       boxes[unit].classList.toggle('is-hidden', !visible);
     }
 
+    function hideSecretButtons() {
+      simBtn.classList.add('hidden');
+      restartAudioBtn.classList.add('hidden');
+      clearTimeout(secretButtonsTimer);
+      secretButtonsTimer = null;
+    }
+
+    function resetSecretButtonsTimer() {
+      clearTimeout(secretButtonsTimer);
+      secretButtonsTimer = setTimeout(hideSecretButtons, SECRET_BUTTONS_HIDE_MS);
+    }
+
     function toggleSecretButtons() {
-      simBtn.classList.toggle('hidden');
-      restartAudioBtn.classList.toggle('hidden');
+      const areHidden = simBtn.classList.contains('hidden');
+      if (areHidden) {
+        simBtn.classList.remove('hidden');
+        restartAudioBtn.classList.remove('hidden');
+        resetSecretButtonsTimer();
+      } else {
+        hideSecretButtons();
+      }
     }
 
     function saveAudioProgress(player, trackKey) {
@@ -370,6 +392,9 @@
     }
 
     function getDesiredCountdownTrack(totalSeconds) {
+      if (totalSeconds <= AFTER_FIVE_MIN_START_SEC) {
+        return 'afterFiveMin';
+      }
       if (totalSeconds <= FIVE_MIN_START_SEC) {
         return fiveMinEnded ? 'afterFiveMin' : 'fiveMin';
       }
@@ -722,6 +747,7 @@
 
     simBtn.addEventListener('click', (event) => {
       event.stopPropagation();
+      resetSecretButtonsTimer();
       unlockSpeech();
       if (simulationEndTime !== null || isFinished) {
         resetToRealCountdown();
@@ -736,7 +762,14 @@
 
     restartAudioBtn.addEventListener('click', (event) => {
       event.stopPropagation();
+      resetSecretButtonsTimer();
       restartCurrentSong();
+    });
+
+    controlsBar.addEventListener('pointermove', () => {
+      if (!simBtn.classList.contains('hidden')) {
+        resetSecretButtonsTimer();
+      }
     });
 
     soundBtn.addEventListener('click', (event) => {
@@ -745,7 +778,7 @@
     });
 
     // Atajos:
-    // - Ctrl + Shift + F (o Ctrl + Alt + 2028): muestra/oculta los botones de prueba y reinicio de canción
+    // - Ctrl + Shift + F (o Ctrl + Alt + 2028): muestra/oculta los botones de prueba y reinicio (se ocultan solos tras 15s sin actividad)
     // - Alt + R: regresa la canción actual al segundo 0:00
     let digitBuffer = '';
     document.addEventListener('keydown', (event) => {
