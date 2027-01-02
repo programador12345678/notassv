@@ -28,8 +28,10 @@
       left: 0;
       width: 320px;
       height: 200px;
-      z-index: 0;
+      opacity: 0;
+      z-index: -1;
       pointer-events: none;
+      overflow: hidden;
     }
 
     .video-bg-wrapper {
@@ -41,7 +43,8 @@
       z-index: 1;
       pointer-events: none;
       background-color: #000;
-      transition: opacity 1s ease;
+      opacity: 0;
+      transition: opacity 0.6s ease;
     }
 
     .video-bg-wrapper iframe {
@@ -52,13 +55,21 @@
       height: 56.25vw;
       min-height: 100vh;
       min-width: 177.77vh;
-      transform: translate(-50%, -50%);
+      transform: translate(-50%, -50%) scale(1.18);
       border: none;
+      pointer-events: none;
     }
 
     #celebration-video-wrapper {
-      opacity: 0;
       z-index: 2;
+    }
+
+    body:not(.finished) #countdown-video-wrapper.is-playing {
+      opacity: 1;
+    }
+
+    body.finished #celebration-video-wrapper.is-playing {
+      opacity: 1;
     }
 
     #overlay {
@@ -193,14 +204,9 @@
     }
 
     body.finished #countdown-container,
-    body.finished #overlay,
-    body.finished #countdown-video-wrapper {
+    body.finished #overlay {
       opacity: 0;
       pointer-events: none;
-    }
-
-    body.finished #celebration-video-wrapper {
-      opacity: 1;
     }
   </style>
 </head>
@@ -269,8 +275,8 @@
     };
 
     // Umbrales exactos en segundos restantes
-    const FIVE_MIN_START_SEC = 300;             // 5:00
-    const PRE_FIVE_MIN_START_SEC = 300 + 233;   // 8:53 (533s)
+    const FIVE_MIN_START_SEC = 300;              // 5:00
+    const PRE_FIVE_MIN_START_SEC = 300 + 233;    // 8:53 (533s)
     const BEFORE_PRE_FIVE_START_SEC = 533 + 186; // 11:59 (719s)
 
     let playerBgCountdown;
@@ -288,6 +294,8 @@
 
     const soundBtn = document.getElementById('sound-btn');
     const simBtn = document.getElementById('sim-btn');
+    const countdownWrapper = document.getElementById('countdown-video-wrapper');
+    const celebrationWrapper = document.getElementById('celebration-video-wrapper');
 
     const boxes = {
       days: document.getElementById('box-days'),
@@ -383,6 +391,12 @@
             }
           },
           onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING && !isFinished) {
+              countdownWrapper.classList.add('is-playing');
+            } else {
+              countdownWrapper.classList.remove('is-playing');
+            }
+
             if (!isFinished && (e.data === YT.PlayerState.ENDED || e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED)) {
               e.target.mute();
               e.target.playVideo();
@@ -454,6 +468,12 @@
             }
           },
           onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING && isFinished) {
+              celebrationWrapper.classList.add('is-playing');
+            } else {
+              celebrationWrapper.classList.remove('is-playing');
+            }
+
             if (isFinished && (e.data === YT.PlayerState.ENDED || e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED)) {
               e.target.mute();
               e.target.playVideo();
@@ -544,6 +564,7 @@
       simulationEndTime = null;
 
       document.body.classList.add('finished');
+      countdownWrapper.classList.remove('is-playing');
       playerBgCountdown?.stopVideo?.();
       playerAudioCountdown?.stopVideo?.();
 
@@ -566,6 +587,7 @@
       lastSpokenSecond = null;
 
       document.body.classList.remove('finished');
+      celebrationWrapper.classList.remove('is-playing');
       playerAudioCelebration?.stopVideo?.();
       playerBgCelebration?.stopVideo?.();
 
