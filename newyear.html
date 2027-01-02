@@ -254,13 +254,24 @@
     const TARGET_DATE = new Date('2028-01-01T00:00:00-06:00').getTime();
     const SIMULATION_DURATION_MS = 15000;
 
-    // Multimedia de cuenta regresiva (espera)
+    // Videos de fondo (sin audio, en bucle)
     const VIDEO_BG_COUNTDOWN_ID = '98PRtr2J4-E';
-    const AUDIO_COUNTDOWN_ID = 'ZgzDT_rMiO0';
-
-    // Multimedia de celebración (final, ambos en bucle)
     const VIDEO_BG_CELEBRATION_ID = 'tt6e3lyj6KE';
     const AUDIO_CELEBRATION_ID = 'RtsIolZO7fU';
+
+    // Secuencia musical de la cuenta regresiva
+    const AUDIO_TRACKS = {
+      early: 'ZgzDT_rMiO0',            // Música base en bucle (antes de los últimos 11:59)
+      beforePreFiveMin: 'EH3CO7DrpnI', // Duración ~3:06 (186s) -> inicia a los 11:59 (719s)
+      preFiveMin: 'zihh1DaAMdw',       // Duración ~3:52 (233s) -> inicia a los 8:53 (533s)
+      fiveMin: 'YJvOC9CgwFM',          // Duración ~3:03 (184s) -> inicia exactamente a los 5:00 (300s)
+      afterFiveMin: 'TAzU15Cls2Q'      // Suena al terminar 'fiveMin' en bucle hasta 0:00
+    };
+
+    // Umbrales exactos en segundos restantes
+    const FIVE_MIN_START_SEC = 300;             // 5:00
+    const PRE_FIVE_MIN_START_SEC = 300 + 233;   // 8:53 (533s)
+    const BEFORE_PRE_FIVE_START_SEC = 533 + 186; // 11:59 (719s)
 
     let playerBgCountdown;
     let playerAudioCountdown;
@@ -268,6 +279,9 @@
     let playerAudioCelebration;
 
     let isFinished = false;
+    let audioCountdownReady = false;
+    let currentCountdownTrack = null;
+    let fiveMinEnded = false;
     let simulationEndTime = null;
     let lastSpokenSecond = null;
     let countdownLoopTimer = null;
@@ -297,6 +311,37 @@
       simBtn.classList.toggle('hidden');
     }
 
+    function getTotalSecondsLeft() {
+      const diff = (simulationEndTime ?? TARGET_DATE) - Date.now();
+      return Math.ceil(diff / 1000);
+    }
+
+    function getDesiredCountdownTrack(totalSeconds) {
+      if (totalSeconds <= FIVE_MIN_START_SEC) {
+        return fiveMinEnded ? 'afterFiveMin' : 'fiveMin';
+      }
+      if (totalSeconds <= PRE_FIVE_MIN_START_SEC) {
+        return 'preFiveMin';
+      }
+      if (totalSeconds <= BEFORE_PRE_FIVE_START_SEC) {
+        return 'beforePreFiveMin';
+      }
+      return 'early';
+    }
+
+    function switchCountdownTrack(trackKey) {
+      if (isFinished || currentCountdownTrack === trackKey) return;
+      currentCountdownTrack = trackKey;
+      if (!audioCountdownReady || !playerAudioCountdown?.loadVideoById) return;
+
+      playerAudioCountdown.loadVideoById({
+        videoId: AUDIO_TRACKS[trackKey],
+        startSeconds: 0
+      });
+      playerAudioCountdown.setVolume(100);
+      playerAudioCountdown.playVideo();
+    }
+
     function ensureVideoLoop() {
       if (!isFinished && playerBgCountdown?.playVideo && playerBgCountdown?.getPlayerState) {
         const state = playerBgCountdown.getPlayerState();
@@ -319,6 +364,9 @@
     }
 
     function onYouTubeIframeAPIReady() {
+      const initialTrack = getDesiredCountdownTrack(getTotalSecondsLeft());
+      currentCountdownTrack = initialTrack;
+
       playerBgCountdown = new YT.Player('bg-video-countdown', {
         videoId: VIDEO_BG_COUNTDOWN_ID,
         playerVars: {
@@ -346,15 +394,21 @@
       playerAudioCountdown = new YT.Player('audio-countdown', {
         width: '320',
         height: '200',
-        videoId: AUDIO_COUNTDOWN_ID,
+        videoId: AUDIO_TRACKS[initialTrack],
         playerVars: {
-          autoplay: 1, mute: 1, controls: 0, loop: 1,
-          playlist: AUDIO_COUNTDOWN_ID, playsinline: 1
+          autoplay: 1, mute: 1, controls: 0, playsinline: 1
         },
         events: {
           onReady: (e) => {
+            audioCountdownReady = true;
             if (!isFinished) {
-              e.target.playVideo();
+              const targetTrack = getDesiredCountdownTrack(getTotalSecondsLeft());
+              if (targetTrack !== initialTrack) {
+                currentCountdownTrack = null;
+                switchCountdownTrack(targetTrack);
+              } else {
+                e.target.playVideo();
+              }
               setTimeout(() => {
                 if (!isFinished) {
                   e.target.unMute();
@@ -369,7 +423,16 @@
               soundBtn.classList.add('hidden');
             }
             if (e.data === YT.PlayerState.ENDED && !isFinished) {
-              e.target.playVideo();
+              if (currentCountdownTrack === 'early' || currentCountdownTrack === 'afterFiveMin') {
+                e.target.playVideo();
+              } else if (currentCountdownTrack === 'beforePreFiveMin') {
+                switchCountdownTrack('preFiveMin');
+              } else if (currentCountdownTrack === 'preFiveMin') {
+                switchCountdownTrack('fiveMin');
+              } else if (currentCountdownTrack === 'fiveMin') {
+                fiveMinEnded = true;
+                switchCountdownTrack('afterFiveMin');
+              }
             }
           }
         }
@@ -498,6 +561,7 @@
 
     function resetToRealCountdown() {
       isFinished = false;
+      fiveMinEnded = false;
       simulationEndTime = null;
       lastSpokenSecond = null;
 
@@ -509,9 +573,11 @@
       playerBgCountdown?.playVideo?.();
       startVideoLoopMonitor();
 
+      currentCountdownTrack = null;
+      const trackToPlay = getDesiredCountdownTrack(getTotalSecondsLeft());
+      switchCountdownTrack(trackToPlay);
       playerAudioCountdown?.unMute?.();
       playerAudioCountdown?.setVolume?.(100);
-      playerAudioCountdown?.playVideo?.();
 
       simBtn.textContent = '🧪 Simular 15s + Fiesta';
       updateCountdown();
@@ -531,6 +597,11 @@
       }
 
       const totalSeconds = Math.ceil(diff / 1000);
+      const desiredTrack = getDesiredCountdownTrack(totalSeconds);
+      if (audioCountdownReady && desiredTrack !== currentCountdownTrack) {
+        switchCountdownTrack(desiredTrack);
+      }
+
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
       const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
       const minutes = Math.floor((diff / 1000 / 60) % 60);
@@ -564,6 +635,7 @@
         return;
       }
       lastSpokenSecond = null;
+      fiveMinEnded = false;
       simulationEndTime = Date.now() + SIMULATION_DURATION_MS;
       simBtn.textContent = '⏹ Cancelar prueba';
       updateCountdown();
